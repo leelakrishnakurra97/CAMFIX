@@ -17,7 +17,7 @@ const app = {
     const authBtn = document.getElementById('authBtn');
     const mainNav = document.getElementById('mainNav');
     const headerQrBtn = document.getElementById('headerQrBtn');
-    const navUserInfo = document.etElementById('navUserInfo');
+    const navUserInfo = document.getElementById('navUserInfo');
 
     if (user) {
       if (headerQrBtn) headerQrBtn.style.display = '';
