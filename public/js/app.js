@@ -1,13 +1,44 @@
-
 const app = {
   currentView: 'dashboard',
+  currentShareText: '',
 
   init() {
     auth.init();
+    this.bindGlobalEvents();
     this.updateUserUI();
     this.navigate(auth.user ? 'dashboard' : 'home');
     this.startNotificationPolling();
     this.checkEmergencyAlerts();
+  },
+
+  bindGlobalEvents() {
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-overlay.show').forEach((modal) => {
+          if (modal.id === 'qrScannerModal' && typeof qrScanner !== 'undefined') {
+            qrScanner.stopCamera();
+          }
+          modal.classList.remove('show');
+        });
+        const dropdown = document.getElementById('notificationDropdown');
+        if (dropdown) dropdown.classList.remove('show');
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (e.target.classList && e.target.classList.contains('modal-overlay')) {
+        if (e.target.id === 'qrScannerModal' && typeof qrScanner !== 'undefined') {
+          qrScanner.stopCamera();
+        }
+        e.target.classList.remove('show');
+      }
+
+      const wrap = document.getElementById('notificationWrap');
+      const dropdown = document.getElementById('notificationDropdown');
+      if (wrap && dropdown && dropdown.classList.contains('show') && !wrap.contains(e.target)) {
+        dropdown.classList.remove('show');
+      }
+    });
   },
 
   updateUserUI() {
@@ -17,40 +48,41 @@ const app = {
     const authBtn = document.getElementById('authBtn');
     const mainNav = document.getElementById('mainNav');
     const headerQrBtn = document.getElementById('headerQrBtn');
+    const notificationWrap = document.getElementById('notificationWrap');
     const navUserInfo = document.getElementById('navUserInfo');
 
     if (user) {
       if (headerQrBtn) headerQrBtn.style.display = '';
+      if (notificationWrap) notificationWrap.style.display = '';
       if (navUserInfo) navUserInfo.style.display = 'flex';
       navUserName.innerText = user.name;
       navUserRole.innerText = user.role;
       authBtn.innerText = 'Logout';
       authBtn.onclick = () => auth.clearSession();
 
-    
       let navHtml = `
         <span class="nav-item ${this.currentView === 'dashboard' ? 'active' : ''}" onclick="app.navigate('dashboard')">Dashboard</span>
       `;
 
       if (user.role === 'ADMIN' || user.role === 'MAINTENANCE') {
         navHtml += `
-          <span class="nav-item ${this.currentView === 'maintenance' ? 'active' : ''}" onclick="app.navigate('maintenance')">IT Tech Control Desk</span>
-          <span class="nav-item ${this.currentView === 'campus-map' ? 'active' : ''}" onclick="app.navigate('campus-map')">Campus Distribution Map</span>
+          <span class="nav-item ${this.currentView === 'maintenance' ? 'active' : ''}" onclick="app.navigate('maintenance')">Control Desk</span>
+          <span class="nav-item ${this.currentView === 'campus-map' ? 'active' : ''}" onclick="app.navigate('campus-map')">Campus Map</span>
         `;
       } else {
         navHtml += `
-          <span class="nav-item ${this.currentView === 'student' ? 'active' : ''}" onclick="app.navigate('student')">My Reported Issues</span>
-          <span class="nav-item ${this.currentView === 'campus-map' ? 'active' : ''}" onclick="app.navigate('campus-map')">Campus Distribution Map</span>
+          <span class="nav-item ${this.currentView === 'student' ? 'active' : ''}" onclick="app.navigate('student')">My Reports</span>
+          <span class="nav-item ${this.currentView === 'campus-map' ? 'active' : ''}" onclick="app.navigate('campus-map')">Campus Map</span>
         `;
       }
 
       mainNav.innerHTML = navHtml;
     } else {
       if (headerQrBtn) headerQrBtn.style.display = 'none';
+      if (notificationWrap) notificationWrap.style.display = 'none';
       if (navUserInfo) navUserInfo.style.display = 'none';
       authBtn.innerText = 'Sign In';
       authBtn.onclick = () => app.toggleAuthModal();
-
       mainNav.innerHTML = '';
     }
   },
@@ -82,14 +114,7 @@ const app = {
       } else {
         studentDashboard.render(container);
       }
-    } else if (viewName === 'maintenance') {
-      if (!user) {
-        this.renderHomePage(container);
-        this.toggleAuthModal();
-      } else {
-        maintenanceDashboard.render(container);
-      }
-    } else if (viewName === 'admin') {
+    } else if (viewName === 'maintenance' || viewName === 'admin') {
       if (!user) {
         this.renderHomePage(container);
         this.toggleAuthModal();
@@ -106,56 +131,67 @@ const app = {
     this.updateUserUI();
 
     container.innerHTML = `
-      <div class="home-page" style="max-width: 1200px; margin: 0 auto; padding: 0.5rem 0 3rem 0;">
-        
-        <!-- Hero Section -->
-        <div class="glass-panel" style="background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%); border: 2px solid var(--border-dark); padding: 2.75rem 2rem; margin-bottom: 2.5rem; text-align: center;">
-          <span class="badge badge-primary" style="margin-bottom: 1rem; font-size: 0.82rem; letter-spacing: 0.08em; padding: 0.35rem 0.85rem;">
-            CAMPUS INFRASTRUCTURE PLATFORM
-          </span>
-          <h1 style="font-size: 2.5rem; color: #1e3a8a; font-weight: 800; line-height: 1.2; margin-bottom: 0.85rem;">
-            Smart Campus Issue Reporting &amp; Resolution Engine
-          </h1>
-          <p style="font-size: 1.1rem; color: var(--text-muted); max-width: 820px; margin: 0 auto 2rem auto; line-height: 1.6;">
-            Empowering students to log facility faults with instant QR location detection, and providing IT Techs with rapid triage dispatch and verified Google Drive repair photo verification.
+      <div class="home-page">
+        <section class="hero-panel">
+          <span class="hero-eyebrow">Campus Infrastructure Platform</span>
+          <h1>Campus Issue Reporting and Resolution Management</h1>
+          <p class="hero-subtitle">
+            Log facility faults with QR asset identification, monitor priority and SLA deadlines in real time, and verify repairs through documented photographic proof.
           </p>
-
-          <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
-            <button class="btn btn-primary" onclick="app.toggleAuthModal()">
-              Sign In to CAMFIX
-            </button>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary" onclick="app.switchAuthTab('login'); app.toggleAuthModal();">Sign In to Portal</button>
+            <button type="button" class="btn btn-outline" onclick="app.switchAuthTab('register'); app.toggleAuthModal();">Create Account</button>
           </div>
-        </div>
+        </section>
 
-        <!-- Key Platform Capabilities Showcase -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
-          
-          <div class="glass-panel" style="background: #ffffff; border: 2px solid var(--border-dark); padding: 1.75rem;">
-            <div style="font-size: 1.75rem; margin-bottom: 0.75rem;">📷</div>
-            <h3 style="font-size: 1.15rem; color: var(--text-main); font-weight: 800; margin-bottom: 0.5rem;">Instant QR Asset Tracking</h3>
-            <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.55;">
-              Scan any QR label placed on projectors, power distribution boxes, or AC units to automatically pre-fill building, floor, room number, and category with zero manual typing.
+        <section class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-index">01  Asset Tracking</span>
+            <h3>Instant QR Location Lookup</h3>
+            <p>
+              Scan QR labels affixed to projectors, power panels, and air conditioning units to automatically populate building, floor, room, and category fields.
             </p>
-          </div>
+          </article>
 
-          <div class="glass-panel" style="background: #ffffff; border: 2px solid var(--border-dark); padding: 1.75rem;">
-            <div style="font-size: 1.75rem; margin-bottom: 0.75rem;">⚡</div>
-            <h3 style="font-size: 1.15rem; color: var(--text-main); font-weight: 800; margin-bottom: 0.5rem;">Explainable Priority &amp; SLA</h3>
-            <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.55;">
-              Automated hazard classification immediately escalates exposed wires and water leaks to Critical/High priority with strict SLA countdown timers and early warning alerts.
+          <article class="feature-card">
+            <span class="feature-index">02  Priority and SLA</span>
+            <h3>Rule-Based Triage Engine</h3>
+            <p>
+              Automated classification elevates electrical hazards and active leaks to critical priority with transparent SLA targets and early warning indicators.
             </p>
-          </div>
+          </article>
 
-          <div class="glass-panel" style="background: #ffffff; border: 2px solid var(--border-dark); padding: 1.75rem;">
-            <div style="font-size: 1.75rem; margin-bottom: 0.75rem;">📂</div>
-            <h3 style="font-size: 1.15rem; color: var(--text-main); font-weight: 800; margin-bottom: 0.5rem;">Google Drive Verified Proof</h3>
-            <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.55;">
-              Technicians submit repair photos to the centralized Google Drive folder. IT Techs inspect and attach proof links before students confirm satisfactory resolution.
+          <article class="feature-card">
+            <span class="feature-index">03  Verification</span>
+            <h3>Documented Repair Proof</h3>
+            <p>
+              Technicians attach before-and-after repair evidence or Google Drive proof links so students can inspect and confirm completed work before closure.
             </p>
+          </article>
+        </section>
+
+        <section class="workflow-strip">
+          <div class="workflow-step">
+            <span class="workflow-step-label">Step 1</span>
+            <strong>Report Fault</strong>
+            <span>Scan an asset QR code or select building and room manually.</span>
           </div>
-
-        </div>
-
+          <div class="workflow-step">
+            <span class="workflow-step-label">Step 2</span>
+            <strong>Auto-Prioritize</strong>
+            <span>Priority and SLA targets are assigned based on severity and risk.</span>
+          </div>
+          <div class="workflow-step">
+            <span class="workflow-step-label">Step 3</span>
+            <strong>Dispatch Team</strong>
+            <span>Control desk routes the dispatch slip to the right technicians.</span>
+          </div>
+          <div class="workflow-step">
+            <span class="workflow-step-label">Step 4</span>
+            <strong>Verify Closure</strong>
+            <span>Student reviews repair proof photo and confirms final resolution.</span>
+          </div>
+        </section>
       </div>
     `;
   },
@@ -165,7 +201,7 @@ const app = {
   },
 
   switchAuthTab(tab) {
-    document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('#authTabs .auth-tab').forEach((t) => t.classList.remove('active'));
     document.getElementById('loginForm').style.display = 'none';
     document.getElementById('registerForm').style.display = 'none';
 
@@ -179,24 +215,28 @@ const app = {
   },
 
   openModal(modalId) {
-    document.getElementById(modalId).classList.add('show');
+    const modal = document.getElementById(modalId);
+    if (modal) modal.classList.add('show');
   },
 
   closeModal(modalId) {
-    document.getElementById(modalId).classList.remove('show');
+    const modal = document.getElementById(modalId);
+    if (modal) modal.classList.remove('show');
   },
 
   showToast(message, type = 'info') {
     const container = document.getElementById('toastContainer');
+    if (!container) return;
+
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
-    
-    let icon = 'ℹ️';
-    if (type === 'success') icon = '✅';
-    if (type === 'error') icon = '❌';
-    if (type === 'warning') icon = '⚠️';
 
-    toast.innerHTML = `<span>${icon}</span><span>${message}</span>`;
+    let label = 'Info';
+    if (type === 'success') label = 'Success';
+    if (type === 'error') label = 'Error';
+    if (type === 'warning') label = 'Warning';
+
+    toast.innerHTML = `<span class="toast-label">${label}</span><span>${this.escapeHtml(message)}</span>`;
     container.appendChild(toast);
 
     setTimeout(() => {
@@ -206,6 +246,7 @@ const app = {
 
   toggleNotifications() {
     const dropdown = document.getElementById('notificationDropdown');
+    if (!dropdown) return;
     dropdown.classList.toggle('show');
     if (dropdown.classList.contains('show')) {
       this.fetchNotifications();
@@ -214,6 +255,10 @@ const app = {
 
   async fetchNotifications() {
     if (!auth.token) return;
+    const badge = document.getElementById('bellBadge');
+    const list = document.getElementById('notificationList');
+    if (!badge || !list) return;
+
     try {
       const res = await fetch('/api/notifications', {
         headers: { 'Authorization': `Bearer ${auth.token}` }
@@ -221,24 +266,22 @@ const app = {
       const data = await res.json();
 
       if (data.success) {
-        const badge = document.getElementById('bellBadge');
         if (data.unreadCount > 0) {
           badge.innerText = data.unreadCount;
-          badge.style.display = 'flex';
+          badge.style.display = 'inline-flex';
         } else {
           badge.style.display = 'none';
         }
 
-        const list = document.getElementById('notificationList');
-        if (data.notifications.length === 0) {
-          list.innerHTML = '<div class="empty-state">No notifications</div>';
+        if (!data.notifications || data.notifications.length === 0) {
+          list.innerHTML = '<div class="empty-state compact">No notifications</div>';
           return;
         }
 
-        list.innerHTML = data.notifications.map(n => `
-          <div class="notif-item ${n.is_read ? '' : 'unread'}" onclick="app.onNotificationClick(${n.id}, ${n.issue_id})">
-            <span class="notif-title">${n.title}</span>
-            <span class="notif-msg">${n.message}</span>
+        list.innerHTML = data.notifications.map((n) => `
+          <div class="notif-item ${n.is_read ? '' : 'unread'}" onclick="app.onNotificationClick(${n.id}, ${n.issue_id || 'null'})">
+            <span class="notif-title">${this.escapeHtml(n.title)}</span>
+            <span class="notif-msg">${this.escapeHtml(n.message)}</span>
             <span class="notif-time">${new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
           </div>
         `).join('');
@@ -254,7 +297,8 @@ const app = {
         method: 'PATCH',
         headers: { 'Authorization': `Bearer ${auth.token}` }
       });
-      document.getElementById('notificationDropdown').classList.remove('show');
+      const dropdown = document.getElementById('notificationDropdown');
+      if (dropdown) dropdown.classList.remove('show');
       this.fetchNotifications();
       if (issueId) {
         this.viewIssueDetail(issueId);
@@ -288,18 +332,21 @@ const app = {
     try {
       const res = await fetch('/api/issues?priority=CRITICAL');
       const data = await res.json();
-      if (data.success && data.issues.length > 0) {
-        const activeCritical = data.issues.find(i => i.status !== 'CLOSED');
-        const banner = document.getElementById('emergencyBanner');
-        const text = document.getElementById('emergencyBannerText');
+      const banner = document.getElementById('emergencyBanner');
+      const text = document.getElementById('emergencyBannerText');
+      if (!banner || !text) return;
 
-        if (activeCritical && banner && text) {
-          text.innerText = `EMERGENCY CRITICAL SAFETY ISSUE ${activeCritical.issue_code}: "${activeCritical.category}" reported in ${activeCritical.building_code} Room ${activeCritical.room_number}!`;
+      if (data.success && data.issues.length > 0) {
+        const activeCritical = data.issues.find((i) => i.status !== 'CLOSED');
+        if (activeCritical) {
+          text.innerText = `Critical Safety Issue ${activeCritical.issue_code}: ${activeCritical.category} reported in ${activeCritical.building_code} Room ${activeCritical.room_number}.`;
           banner.style.display = 'block';
           banner.dataset.issueId = activeCritical.id;
-        } else if (banner) {
+        } else {
           banner.style.display = 'none';
         }
+      } else {
+        banner.style.display = 'none';
       }
     } catch (err) {
       console.error(err);
@@ -315,8 +362,8 @@ const app = {
 
   async viewIssueDetail(issueId) {
     if (!auth.token) {
-      app.showToast('Please login to view details', 'warning');
-      app.toggleAuthModal();
+      this.showToast('Please sign in to view issue details', 'warning');
+      this.toggleAuthModal();
       return;
     }
 
@@ -328,156 +375,158 @@ const app = {
 
       if (data.success) {
         const issue = data.issue;
-        const timeline = data.timeline;
+        const timeline = data.timeline || [];
         const content = document.getElementById('issueDetailContent');
+        const safeStatus = this.escapeHtml(issue.status.replace(/_/g, ' '));
 
         content.innerHTML = `
-          <div class="modal-header" style="display:flex; justify-content:space-between; align-items:flex-start;">
-            <div>
-              <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-                <h2 style="margin:0;">${issue.issue_code}</h2>
-                <span class="status-badge status-${issue.status.toLowerCase()}">${issue.status.replace('_', ' ')}</span>
-                <span class="badge badge-${issue.priority.toLowerCase()}">${issue.priority}</span>
-                <button class="btn btn-outline-sm" style="background:#f0f9ff; color:#0369a1; border-color:#0284c7; margin-left:0.5rem;" onclick="app.openShareModal(${issue.id})">📱 Share Details</button>
-              </div>
-              <p style="margin-top:0.35rem;">Category: <strong>${issue.category}</strong> • Submitted by: <strong>${issue.student_name || 'Student'}</strong></p>
+          <div class="modal-header">
+            <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+              <h2>${this.escapeHtml(issue.issue_code)}</h2>
+              <span class="status-badge status-${this.escapeHtml(issue.status.toLowerCase())}">${safeStatus}</span>
+              <span class="badge badge-${this.escapeHtml(issue.priority.toLowerCase())}">${this.escapeHtml(issue.priority)}</span>
+              <button type="button" class="btn btn-secondary-info btn-sm" onclick="app.openShareModal(${issue.id})">Share Details</button>
+            </div>
+            <p>Category: <strong>${this.escapeHtml(issue.category)}</strong> | Submitted by: <strong>${this.escapeHtml(issue.student_name || 'Student')}</strong></p>
+          </div>
+
+          <div class="info-callout">
+            <strong>Priority Classification</strong>
+            <p>${this.escapeHtml(issue.priority_reason || 'Standard rule-based priority.')}</p>
+          </div>
+
+          <div class="detail-meta-strip">
+            <div class="detail-meta-item">
+              <span class="detail-meta-label">Location</span>
+              <span class="detail-meta-value">${this.escapeHtml(issue.building_name)} (${this.escapeHtml(issue.building_code)}), ${this.escapeHtml(issue.floor_name)}, Room ${this.escapeHtml(issue.room_number)}</span>
+            </div>
+            ${issue.asset_name ? `
+            <div class="detail-meta-item">
+              <span class="detail-meta-label">Asset</span>
+              <span class="detail-meta-value">${this.escapeHtml(issue.asset_name)} [${this.escapeHtml(issue.asset_code)}]</span>
+            </div>
+            ` : ''}
+            <div class="detail-meta-item">
+              <span class="detail-meta-label">Assigned Team</span>
+              <span class="detail-meta-value">${this.escapeHtml(issue.assigned_team_name || 'Auto-Assigned Specialty Team')} (${this.escapeHtml(issue.technician_name || 'Unassigned')})</span>
             </div>
           </div>
 
-          <!-- Priority Reason Explanation Box -->
-          <div style="background:#eff6ff; border:2px solid var(--border-dark); padding:0.85rem; margin-bottom:1.25rem;">
-            <strong style="color:var(--primary);">Smart Explainable Priority Engine Result:</strong>
-            <p style="font-size:0.85rem; color:var(--text-main); margin-top:0.25rem;">${issue.priority_reason || 'Standard rule-based priority.'}</p>
-          </div>
-
-          <!-- Location & Asset Meta -->
-          <div class="filter-bar" style="background:#f1f5f9; margin-bottom:1rem;">
-            <div><strong>Location:</strong> ${issue.building_name} (${issue.building_code}) • ${issue.floor_name} • Room ${issue.room_number}</div>
-            ${issue.asset_name ? `<div><strong>Asset Identified:</strong> ${issue.asset_name} [${issue.asset_code}]</div>` : ''}
-            <div><strong>Assigned Team:</strong> ${issue.assigned_team_name || 'Auto-Assigned Specialty Team'} (${issue.technician_name || 'Unassigned Technician'})</div>
-          </div>
-
-          <!-- Process Timeline & Key Dates Strip -->
-          <div style="background:#f8fafc; border:2px solid var(--border-dark); padding:0.85rem; margin-bottom:1.25rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:0.75rem;">
-            <div>
-              <span style="font-size:0.75rem; color:var(--text-sub); font-weight:700; text-transform:uppercase;">📅 Reported Date:</span>
-              <div style="font-weight:800; font-size:0.9rem; color:var(--text-main); margin-top:0.2rem;">${new Date(issue.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</div>
+          <div class="detail-meta-strip">
+            <div class="detail-meta-item">
+              <span class="detail-meta-label">Reported Date</span>
+              <span class="detail-meta-value">${new Date(issue.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
             </div>
-            <div>
-              <span style="font-size:0.75rem; color:var(--text-sub); font-weight:700; text-transform:uppercase;">⏳ Target SLA Deadline:</span>
-              <div style="font-weight:800; font-size:0.9rem; color:var(--text-main); margin-top:0.2rem;">${issue.sla_deadline ? new Date(issue.sla_deadline).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Monitored'}</div>
+            <div class="detail-meta-item">
+              <span class="detail-meta-label">SLA Deadline</span>
+              <span class="detail-meta-value">${issue.sla_deadline ? new Date(issue.sla_deadline).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Monitored'}</span>
             </div>
-            <div>
-              <span style="font-size:0.75rem; color:var(--text-sub); font-weight:700; text-transform:uppercase;">🔄 Last Action Date:</span>
-              <div style="font-weight:800; font-size:0.9rem; color:var(--text-main); margin-top:0.2rem;">${issue.updated_at ? new Date(issue.updated_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : new Date(issue.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</div>
+            <div class="detail-meta-item">
+              <span class="detail-meta-label">Last Updated</span>
+              <span class="detail-meta-value">${issue.updated_at ? new Date(issue.updated_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : new Date(issue.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
             </div>
             ${issue.resolved_at ? `
-            <div>
-              <span style="font-size:0.75rem; color:var(--accent-emerald); font-weight:700; text-transform:uppercase;">✅ Work Resolved At:</span>
-              <div style="font-weight:800; font-size:0.9rem; color:#065f46; margin-top:0.2rem;">${new Date(issue.resolved_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</div>
+            <div class="detail-meta-item">
+              <span class="detail-meta-label">Resolved Date</span>
+              <span class="detail-meta-value emerald">${new Date(issue.resolved_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
             </div>
             ` : ''}
           </div>
 
-          <!-- Description -->
-          <div class="form-group" style="margin-top:1rem;">
-            <label>Reported Description:</label>
-            <p style="color:var(--text-main); background:#f8fafc; border:2px solid var(--border-dark); padding:0.85rem;">${issue.description}</p>
+          <div class="form-group">
+            <label>Reported Description</label>
+            <div class="description-box">${this.escapeHtml(issue.description)}</div>
           </div>
 
-          <!-- Before vs After Photo Proof Comparison -->
           <div class="proof-images-grid">
             <div class="proof-image-card">
-              <label>Before Photo Proof (Student Upload):</label>
+              <label>Before Photo Proof (Student Upload)</label>
               <div class="proof-image-preview">
-                ${issue.before_image_url ? 
-                  `<img src="${issue.before_image_url}" alt="Before Photo Proof" onerror="this.parentElement.innerHTML='<div class=\\'empty-state\\' style=\\'padding:1rem; text-align:center; color:var(--text-sub);\\'>Photo preview unavailable</div>'">` : 
-                  '<div class="empty-state" style="padding:1rem; text-align:center; color:var(--text-sub);">No before image provided</div>'}
+                ${issue.before_image_url ?
+                  `<img src="${this.escapeHtml(issue.before_image_url)}" alt="Before photo proof" onerror="this.parentElement.innerHTML='<div class=\\'empty-state compact\\'>Photo preview unavailable</div>'">` :
+                  '<div class="empty-state compact">No before image provided</div>'}
               </div>
             </div>
             <div class="proof-image-card">
-              <label>After Resolution Proof (Technician Upload):</label>
+              <label>After Resolution Proof (Technician Upload)</label>
               <div class="proof-image-preview">
-                ${issue.after_image_url ? 
-                  (issue.after_image_url.includes('drive.google.com') ? 
-                    `<div style="padding:1rem; text-align:center; background:#f0f9ff; width:100%; height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center;">
-                       <strong style="color:#0369a1; font-size:0.85rem;">📂 Google Drive Proof Attached</strong>
-                       <a href="${issue.after_image_url}" target="_blank" class="btn btn-outline-sm" style="margin-top:0.5rem; text-decoration:none; background:#ffffff; color:#0369a1; border-color:#0284c7;">Open Google Drive Photo &rarr;</a>
-                     </div>` : 
-                    `<img src="${issue.after_image_url}" alt="After Resolution Photo" onerror="this.parentElement.innerHTML='<div class=\\'empty-state\\' style=\\'padding:1rem; text-align:center; color:var(--text-sub);\\'>Resolution photo unavailable</div>'">`
-                  ) : '<div class="empty-state" style="padding:1rem; text-align:center; color:var(--text-sub);">Pending technician resolution proof</div>'}
+                ${issue.after_image_url ?
+                  (issue.after_image_url.includes('drive.google.com') ?
+                    `<div class="drive-proof-box">
+                       <strong>Google Drive Proof Attached</strong>
+                       <a href="${this.escapeHtml(issue.after_image_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary-info btn-sm">Open Google Drive Photo</a>
+                     </div>` :
+                    `<img src="${this.escapeHtml(issue.after_image_url)}" alt="After resolution photo" onerror="this.parentElement.innerHTML='<div class=\\'empty-state compact\\'>Resolution photo unavailable</div>'">`
+                  ) : '<div class="empty-state compact">Pending technician resolution proof</div>'}
               </div>
             </div>
           </div>
 
-          <!-- Student Resolution Verification Action Panel -->
           ${issue.status === 'AWAITING_VERIFICATION' && auth.user.role === 'STUDENT' ? `
-            <div class="verification-proof-box" style="margin-top:1.5rem;">
-              <h3 style="color:#059669; margin-bottom:0.5rem;">Action Required: Verify Infrastructure Resolution</h3>
-              <p>Technician has submitted resolution proof photo. Please confirm if the issue is solved satisfactorily.</p>
-              <div style="display:flex; gap:1rem; margin-top:1rem;">
-                <button class="btn btn-success" style="flex:1;" onclick="studentDashboard.verifyResolution(${issue.id}, true)">YES — Confirm & Close Issue</button>
-                <button class="btn btn-danger" style="flex:1;" onclick="studentDashboard.verifyResolution(${issue.id}, false)">NO — Reject & Reopen Issue</button>
+            <div class="verification-proof-box">
+              <span class="badge badge-success">Action Required</span>
+              <h3>Verify Infrastructure Resolution</h3>
+              <p>The technician has submitted resolution proof. Confirm whether the issue has been resolved satisfactorily.</p>
+              <div style="display:flex; gap:0.75rem; margin-top:1rem; flex-wrap:wrap;">
+                <button type="button" class="btn btn-success" style="flex:1;" onclick="studentDashboard.verifyResolution(${issue.id}, true)">Confirm and Close Issue</button>
+                <button type="button" class="btn btn-danger" style="flex:1;" onclick="studentDashboard.verifyResolution(${issue.id}, false)">Reject and Reopen Issue</button>
               </div>
             </div>
           ` : ''}
 
-          <!-- Technician Action Work Panel -->
           ${(auth.user.role === 'MAINTENANCE' || auth.user.role === 'ADMIN') && issue.status !== 'CLOSED' ? `
-            <div class="glass-panel" style="margin-top:1.5rem; padding:1.25rem;">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
-                <h3 style="margin:0;">IT Tech Verification & Work Resolution Center</h3>
-                <a href="https://drive.google.com/drive/folders/1LlHp7Xu_iHQm5Z3gjb1fmvGwgsYs6By4?usp=drive_link" target="_blank" class="btn btn-outline-sm" style="background:#f0f9ff; color:#0369a1; border-color:#0284c7; text-decoration:none;">📂 Open Worker Google Drive Folder &rarr;</a>
+            <div class="glass-panel" style="margin-top:1.25rem; margin-bottom:1.25rem;">
+              <div class="panel-header">
+                <h3 class="panel-title">Verification and Work Resolution</h3>
+                <a href="https://drive.google.com/drive/folders/1LlHp7Xu_iHQm5Z3gjb1fmvGwgsYs6By4?usp=drive_link" target="_blank" rel="noopener noreferrer" class="btn btn-secondary-info btn-sm">Open Google Drive Folder</a>
               </div>
 
-              <!-- Google Drive Worker Proof Notice -->
-              <div style="background:#eff6ff; border:2px solid #0284c7; padding:0.85rem; margin-bottom:1rem;">
-                <strong style="color:#0369a1;">Worker Photo Proof Instructions:</strong>
-                <p style="font-size:0.85rem; color:#0f172a; margin-top:0.25rem;">Mechanics and electricians upload after-fix photos to the shared campus Google Drive folder. Inspect the photo in Drive, then attach the link or file below to mark the work done.</p>
+              <div class="info-callout">
+                <strong>Worker Photo Proof Instructions</strong>
+                <p>Field technicians upload after-fix photos to the shared campus Google Drive folder. Review the photo in Drive, then attach the link or upload a file below.</p>
               </div>
 
               <form onsubmit="app.handleTechStatusUpdate(event, ${issue.id})">
                 <div class="form-grid">
                   <div class="form-group">
-                    <label>Update Work Status</label>
+                    <label for="techUpdateStatus">Update Work Status</label>
                     <select id="techUpdateStatus" required>
-                      <option value="IN_PROGRESS" ${issue.status === 'IN_PROGRESS' ? 'selected' : ''}>In Progress (Work Dispatched to Mechanic)</option>
-                      <option value="RESOLVED" ${issue.status === 'RESOLVED' || issue.status === 'AWAITING_VERIFICATION' ? 'selected' : ''}>Mark Verified & Done (Resolution Proof Verified)</option>
+                      <option value="IN_PROGRESS" ${issue.status === 'IN_PROGRESS' ? 'selected' : ''}>In Progress (Dispatched)</option>
+                      <option value="RESOLVED" ${issue.status === 'RESOLVED' || issue.status === 'AWAITING_VERIFICATION' ? 'selected' : ''}>Resolved (Proof Verified)</option>
                     </select>
                   </div>
                   <div class="form-group">
-                    <label>Paste Google Drive Photo Proof Link (Recommended)</label>
+                    <label for="techProofUrl">Google Drive Photo Proof Link</label>
                     <input type="url" id="techProofUrl" placeholder="https://drive.google.com/file/d/...">
                   </div>
                 </div>
 
-                <div class="form-group" style="margin-top:0.75rem;">
-                  <label>Or Upload Photo File Directly from Computer</label>
+                <div class="form-group">
+                  <label for="techProofImage">Or Upload Photo File Directly</label>
                   <input type="file" id="techProofImage" accept="image/*">
                 </div>
 
-                <div class="form-group" style="margin-top:0.75rem;">
-                  <label>Verification Notes / Work Performed</label>
-                  <textarea id="techActionNotes" rows="2" placeholder="e.g. Mechanic replaced burnt outlet and tested voltage load. Verified from Google Drive photo."></textarea>
+                <div class="form-group">
+                  <label for="techActionNotes">Verification Notes and Work Performed</label>
+                  <textarea id="techActionNotes" rows="2" placeholder="Describe the repair completed and verification performed."></textarea>
                 </div>
-                <button type="submit" class="btn btn-primary">Update Status on CAMFIX Platform</button>
+                <button type="submit" class="btn btn-primary">Save Status Update</button>
               </form>
             </div>
           ` : ''}
 
-          <!-- Issue Lifecycle Audit Trail History -->
-          <div style="margin-top:1.5rem;">
-            <h3>📜 Complete Audit Trail & Status History</h3>
+          <div style="margin-top:1.25rem;">
+            <h3 style="font-size:1.05rem;">Audit Trail and Status History</h3>
             <div class="timeline">
-              ${timeline.map(t => `
+              ${timeline.length === 0 ? '<div class="empty-state compact">No history recorded yet.</div>' : timeline.map((t) => `
                 <div class="timeline-item">
                   <div class="timeline-dot"></div>
                   <div class="timeline-content">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                      <strong>${t.action}</strong>
-                      <span style="font-size:0.75rem; color:var(--text-sub);">${new Date(t.timestamp).toLocaleString()}</span>
+                    <div class="timeline-head">
+                      <strong>${this.escapeHtml(t.action)}</strong>
+                      <span class="timeline-time">${new Date(t.timestamp).toLocaleString()}</span>
                     </div>
-                    <p style="font-size:0.85rem; margin-top:0.25rem;">Actor: <strong>${t.actor_name || 'System'}</strong> • ${t.notes || ''}</p>
+                    <p class="timeline-note">Actor: <strong>${this.escapeHtml(t.actor_name || 'System')}</strong>${t.notes ? ` | ${this.escapeHtml(t.notes)}` : ''}</p>
                   </div>
                 </div>
               `).join('')}
@@ -519,10 +568,15 @@ const app = {
 
       if (data.success) {
         this.closeModal('issueDetailModal');
-        this.showToast(data.message, 'success');
-        if (this.currentView === 'maintenance') maintenanceDashboard.loadIssues();
-        else if (this.currentView === 'student') studentDashboard.loadStudentIssues();
-        else if (this.currentView === 'admin') adminDashboard.loadAnalytics();
+        this.showToast(data.message || 'Issue status updated', 'success');
+        this.checkEmergencyAlerts();
+        if (this.currentView === 'student' || (this.currentView === 'dashboard' && auth.user && auth.user.role === 'STUDENT')) {
+          studentDashboard.loadStudentIssues();
+        } else if (this.currentView === 'maintenance' || this.currentView === 'admin' || this.currentView === 'dashboard') {
+          if (document.getElementById('maintIssueGrid')) {
+            maintenanceDashboard.loadIssues();
+          }
+        }
       } else {
         this.showToast(data.error || 'Update failed', 'error');
       }
@@ -530,8 +584,6 @@ const app = {
       this.showToast('Network error updating issue status', 'error');
     }
   },
-
-  currentShareText: '',
 
   async openShareModal(issueId) {
     try {
@@ -556,87 +608,85 @@ const app = {
       const photoLink = issue.before_image_url ? `${window.location.origin}${issue.before_image_url}` : 'No photo uploaded';
       const driveFolder = 'https://drive.google.com/drive/folders/1LlHp7Xu_iHQm5Z3gjb1fmvGwgsYs6By4?usp=drive_link';
 
-      const shareText = 
-`========================================
-       CAMFIX DISPATCH SLIP
-       Complaint ID: ${code}
-========================================
+      const shareText =
+`CAMFIX DISPATCH SLIP
+Complaint ID: ${code}
+----------------------------------------
 
-[LOCATION DETAILS]
-• Building : ${locationLine}
-• Floor    : ${floorLine}
-• Room     : ${roomLine}
-• Asset    : ${assetLine}
+LOCATION DETAILS
+Building: ${locationLine}
+Floor:    ${floorLine}
+Room:     ${roomLine}
+Asset:    ${assetLine}
 
-[ISSUE SPECIFICATIONS]
-• Category : ${issue.category || 'General'}
-• Severity : ${issue.severity || 'Medium'}
-• Priority : ${issue.priority || 'MEDIUM'}
-• Status   : ${(issue.status || 'REPORTED').replace(/_/g, ' ')}
+ISSUE SPECIFICATIONS
+Category: ${issue.category || 'General'}
+Severity: ${issue.severity || 'Medium'}
+Priority: ${issue.priority || 'MEDIUM'}
+Status:   ${(issue.status || 'REPORTED').replace(/_/g, ' ')}
 
-[STUDENT / REPORTER]
-• Name     : ${reporterName}
-• Email    : ${reporterEmail}
+REPORTER
+Name:     ${reporterName}
+Email:    ${reporterEmail}
 
-[PROBLEM DESCRIPTION]
+PROBLEM DESCRIPTION
 ${issue.description || 'No description provided.'}
 
-[DISPATCH TIMELINE & VERIFICATION]
-• SLA Deadline  : ${deadlineStr}
-• Student Photo : ${photoLink}
-• Drive Upload  : ${driveFolder}
-• Instructions  : Worker must upload after-fix photo to the Google Drive folder above. IT Tech will verify the photo and update the platform.
+TIMELINE AND VERIFICATION
+SLA Deadline:  ${deadlineStr}
+Student Photo: ${photoLink}
+Drive Upload:  ${driveFolder}
+Instructions:  Upload after-fix photo to the shared Google Drive folder above so the IT Tech Control Desk can verify and close the ticket.
 
-========================================
-Dispatched by CAMFIX IT Tech Control Desk
-========================================`;
+----------------------------------------
+Dispatched by CAMFIX Control Desk`;
 
       this.currentShareText = shareText;
       const content = document.getElementById('shareComplaintContent');
       if (content) {
-        content.innerHTML = `
-          <div style="background:#ffffff; border:2px solid var(--border-dark); padding:1.25rem; font-family:'Courier New', Courier, monospace; font-size:0.86rem; line-height:1.45; white-space:pre-wrap; max-height:340px; overflow-y:auto; color:#0f172a; margin-bottom:1rem; box-shadow:inset 0 1px 3px rgba(0,0,0,0.05);">
-${this.escapeHtml(shareText)}
-          </div>
-        `;
+        content.innerHTML = `<div class="dispatch-slip-box">${this.escapeHtml(shareText)}</div>`;
       }
       this.openModal('shareComplaintModal');
     } catch (err) {
-      this.showToast('Error generating share details', 'error');
+      this.showToast('Error generating dispatch summary', 'error');
     }
   },
 
   escapeHtml(text) {
-    return (text || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return String(text || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   },
 
   shareViaWhatsApp() {
     if (!this.currentShareText) return;
     const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(this.currentShareText)}`;
-    window.open(url, '_blank');
-    this.showToast('Opening WhatsApp dispatch share...', 'info');
+    window.open(url, '_blank', 'noopener,noreferrer');
+    this.showToast('Opening WhatsApp share window', 'info');
   },
 
   shareViaEmail() {
     if (!this.currentShareText) return;
-    const subject = encodeURIComponent(`CAMFIX Maintenance Dispatch Slip`);
+    const subject = encodeURIComponent('CAMFIX Maintenance Dispatch Slip');
     const body = encodeURIComponent(this.currentShareText);
     window.open(`mailto:?subject=${subject}&body=${body}`, '_blank');
-    this.showToast('Opening email dispatch client...', 'info');
+    this.showToast('Opening email client', 'info');
   },
 
   async copyShareDetails() {
     if (!this.currentShareText) return;
     try {
       await navigator.clipboard.writeText(this.currentShareText);
-      this.showToast('📋 Complaint details copied to clipboard!', 'success');
+      this.showToast('Complaint details copied to clipboard', 'success');
     } catch (err) {
-      this.showToast('Copied text summary', 'success');
+      this.showToast('Could not access clipboard', 'error');
     }
   }
 };
 
-// Initialize on DOM load
 document.addEventListener('DOMContentLoaded', () => {
   app.init();
 });

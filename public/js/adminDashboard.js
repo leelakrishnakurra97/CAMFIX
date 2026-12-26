@@ -1,6 +1,6 @@
 /**
- * CAMFIX Administrator Dashboard & Analytics Hub
- * KPIs, Chart.js visualizations, SLA Rules Manager, QR Code Hub, and User/Team Management
+ * CAMFIX Administrator Dashboard Controller
+ * SLA Rules Manager, QR Asset Hub, and User/Team Management
  */
 
 const adminDashboard = {
@@ -8,20 +8,15 @@ const adminDashboard = {
   activeTab: 'qr-manager',
 
   async render(container) {
-    const user = auth.user || { name: 'Admin', role: 'ADMIN' };
-
     container.innerHTML = `
-      <!-- Navigation Sub-Tabs -->
-      <div class="auth-tabs" id="adminSubTabs" style="margin-bottom: 1.75rem;">
-        <button class="auth-tab ${this.activeTab === 'qr-manager' ? 'active' : ''}" data-tab="qr-manager" onclick="adminDashboard.switchTab('qr-manager')">Asset & QR Manager</button>
-        <button class="auth-tab ${this.activeTab === 'sla-manager' ? 'active' : ''}" data-tab="sla-manager" onclick="adminDashboard.switchTab('sla-manager')">SLA Rules Config</button>
-        <button class="auth-tab ${this.activeTab === 'user-manager' ? 'active' : ''}" data-tab="user-manager" onclick="adminDashboard.switchTab('user-manager')">Users & Teams</button>
-        <button class="auth-tab ${this.activeTab === 'campus-map' ? 'active' : ''}" data-tab="campus-map" onclick="adminDashboard.switchTab('campus-map')">Campus Distribution Map</button>
+      <div class="auth-tabs" id="adminSubTabs">
+        <button type="button" class="auth-tab ${this.activeTab === 'qr-manager' ? 'active' : ''}" data-tab="qr-manager" onclick="adminDashboard.switchTab('qr-manager')">Asset and QR Manager</button>
+        <button type="button" class="auth-tab ${this.activeTab === 'sla-manager' ? 'active' : ''}" data-tab="sla-manager" onclick="adminDashboard.switchTab('sla-manager')">SLA Rules Config</button>
+        <button type="button" class="auth-tab ${this.activeTab === 'user-manager' ? 'active' : ''}" data-tab="user-manager" onclick="adminDashboard.switchTab('user-manager')">Users and Teams</button>
+        <button type="button" class="auth-tab ${this.activeTab === 'campus-map' ? 'active' : ''}" data-tab="campus-map" onclick="adminDashboard.switchTab('campus-map')">Campus Distribution Map</button>
       </div>
 
-      <div id="adminTabContent">
-        <!-- Sub-tab content dynamically rendered -->
-      </div>
+      <div id="adminTabContent"></div>
     `;
 
     this.switchTab(this.activeTab);
@@ -30,13 +25,8 @@ const adminDashboard = {
   async switchTab(tabName) {
     this.activeTab = tabName;
 
-    // Toggle active class on all subtab buttons
-    document.querySelectorAll('#adminSubTabs .auth-tab').forEach(btn => {
-      if (btn.getAttribute('data-tab') === tabName) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
+    document.querySelectorAll('#adminSubTabs .auth-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
     });
 
     const content = document.getElementById('adminTabContent');
@@ -57,12 +47,12 @@ const adminDashboard = {
     container.innerHTML = `
       <div class="glass-panel">
         <div class="panel-header">
-          <h2 class="panel-title">Asset & QR Code Management</h2>
-          <button class="btn btn-primary" onclick="adminDashboard.openCreateAssetModal()">+ Create New Asset & QR</button>
+          <h2 class="panel-title">Asset and QR Code Management</h2>
+          <button type="button" class="btn btn-primary btn-sm" onclick="adminDashboard.openCreateAssetModal()">Create New Asset and QR</button>
         </div>
 
         <div class="issue-grid" id="adminAssetGrid">
-          <div class="text-sub">Loading campus assets...</div>
+          <div class="empty-state">Loading campus assets...</div>
         </div>
       </div>
     `;
@@ -70,23 +60,33 @@ const adminDashboard = {
     try {
       const res = await fetch('/api/assets');
       const data = await res.json();
-      if (data.success) {
-        const grid = document.getElementById('adminAssetGrid');
-        grid.innerHTML = data.assets.map(a => `
+      const grid = document.getElementById('adminAssetGrid');
+      if (!grid) return;
+
+      if (data.success && data.assets.length > 0) {
+        grid.innerHTML = data.assets.map((a) => `
           <div class="issue-card">
             <div class="issue-card-header">
-              <strong style="font-size:1.1rem; color:var(--primary);">${a.asset_id}</strong>
-              <span class="badge ${a.is_active ? 'badge-low' : 'badge-critical'}">${a.is_active ? 'Active' : 'Disabled'}</span>
+              <strong class="issue-code">${app.escapeHtml(a.asset_id)}</strong>
+              <span class="badge ${a.is_active ? 'badge-success' : 'badge-critical'}">${a.is_active ? 'Active' : 'Disabled'}</span>
             </div>
-            <p><strong>${a.name}</strong> (${a.category})</p>
-            <div class="location-tag">${a.building_code} • ${a.floor_name} • Room ${a.room_number}</div>
-            <div style="margin-top:0.5rem; display:flex; gap:0.5rem;">
-              <a href="/uploads/qrcodes/${a.asset_id}.png" download="${a.asset_id}.png" class="btn btn-outline-sm">Download QR</a>
-              <button class="btn btn-outline-sm" onclick="window.open('/uploads/qrcodes/${a.asset_id}.png')">Print</button>
-              <button class="btn btn-outline-sm" onclick="adminDashboard.toggleAssetStatus(${a.id}, ${!a.is_active})">${a.is_active ? 'Disable' : 'Enable'}</button>
+            <p style="font-size:0.9rem; color:var(--text-main);"><strong>${app.escapeHtml(a.name)}</strong> (${app.escapeHtml(a.category)})</p>
+            <div class="location-tag">
+              <span>${app.escapeHtml(a.building_code)}</span>
+              <span class="meta-divider">|</span>
+              <span>${app.escapeHtml(a.floor_name)}</span>
+              <span class="meta-divider">|</span>
+              <span>Room ${app.escapeHtml(a.room_number)}</span>
+            </div>
+            <div class="issue-card-action-row">
+              <a href="/uploads/qrcodes/${encodeURIComponent(a.asset_id)}.png" download="${app.escapeHtml(a.asset_id)}.png" class="btn btn-outline-sm">Download QR</a>
+              <button type="button" class="btn btn-outline-sm" onclick="window.open('/uploads/qrcodes/${encodeURIComponent(a.asset_id)}.png', '_blank')">Print</button>
+              <button type="button" class="btn btn-outline-sm" onclick="adminDashboard.toggleAssetStatus(${a.id}, ${!a.is_active})">${a.is_active ? 'Disable' : 'Enable'}</button>
             </div>
           </div>
         `).join('');
+      } else {
+        grid.innerHTML = '<div class="empty-state">No campus assets registered yet.</div>';
       }
     } catch (err) {
       console.error('Failed to load assets:', err);
@@ -104,21 +104,58 @@ const adminDashboard = {
       if (data.success) {
         app.showToast(data.message, 'success');
         this.renderQrManager(document.getElementById('adminTabContent'));
+      } else {
+        app.showToast(data.error || 'Failed to update asset status', 'error');
       }
     } catch (err) {
       app.showToast('Failed to update asset status', 'error');
     }
   },
 
-  openCreateAssetModal() {
-    const assetId = prompt('Enter New Unique Asset ID (e.g. AB2-305-P02):');
-    if (!assetId) return;
-    const name = prompt('Enter Asset Name (e.g. Overhead Projector 2):');
-    if (!name) return;
-    const category = prompt('Enter Category (e.g. Projector/AV, Electrical, HVAC, Plumbing, IT/Network):', 'Projector/AV');
-    if (!category) return;
+  async openCreateAssetModal() {
+    const form = document.getElementById('createAssetForm');
+    if (form) form.reset();
 
-    this.createAsset(assetId, name, category, 1);
+    const roomSelect = document.getElementById('newAssetRoom');
+    if (roomSelect) {
+      roomSelect.innerHTML = '<option value="">Loading rooms...</option>';
+      try {
+        const res = await fetch('/api/buildings');
+        const data = await res.json();
+        if (data.success && data.buildings) {
+          const options = [];
+          data.buildings.forEach((b) => {
+            (b.floors || []).forEach((f) => {
+              (f.rooms || []).forEach((r) => {
+                options.push(`<option value="${r.id}">${app.escapeHtml(b.code)} | ${app.escapeHtml(f.name)} | Room ${app.escapeHtml(r.room_number)}</option>`);
+              });
+            });
+          });
+          roomSelect.innerHTML = options.length > 0
+            ? '<option value="">Select Room</option>' + options.join('')
+            : '<option value="1">Default Room (ID 1)</option>';
+        }
+      } catch (err) {
+        roomSelect.innerHTML = '<option value="1">Default Room (ID 1)</option>';
+      }
+    }
+
+    app.openModal('createAssetModal');
+  },
+
+  async handleCreateAssetSubmit(e) {
+    e.preventDefault();
+    const asset_id = document.getElementById('newAssetId').value.trim();
+    const name = document.getElementById('newAssetName').value.trim();
+    const category = document.getElementById('newAssetCategory').value;
+    const room_id = parseInt(document.getElementById('newAssetRoom').value, 10);
+
+    if (!asset_id || !name || !category || !room_id) {
+      app.showToast('All fields are required', 'warning');
+      return;
+    }
+
+    await this.createAsset(asset_id, name, category, room_id);
   },
 
   async createAsset(asset_id, name, category, room_id) {
@@ -130,7 +167,8 @@ const adminDashboard = {
       });
       const data = await res.json();
       if (data.success) {
-        app.showToast(`Asset ${asset_id} created with QR Code!`, 'success');
+        app.closeModal('createAssetModal');
+        app.showToast(`Asset ${asset_id} created with QR code`, 'success');
         this.renderQrManager(document.getElementById('adminTabContent'));
       } else {
         app.showToast(data.error || 'Failed to create asset', 'error');
@@ -144,10 +182,10 @@ const adminDashboard = {
     container.innerHTML = `
       <div class="glass-panel">
         <div class="panel-header">
-          <h2 class="panel-title">SLA Configuration & Target Rules</h2>
+          <h2 class="panel-title">SLA Configuration and Target Rules</h2>
         </div>
         <div id="slaRulesTable">
-          <div style="padding: 1.5rem 0; color: var(--text-sub); font-weight: 600;">Loading SLA rules...</div>
+          <div class="empty-state">Loading SLA rules...</div>
         </div>
       </div>
     `;
@@ -157,26 +195,28 @@ const adminDashboard = {
         headers: { 'Authorization': `Bearer ${auth.token}` }
       });
       const data = await res.json();
+      const table = document.getElementById('slaRulesTable');
+      if (!table) return;
+
       if (data.success && data.rules) {
-        const table = document.getElementById('slaRulesTable');
         table.innerHTML = `
-          <div style="overflow-x: auto;">
-            <table style="width:100%; text-align:left; border-collapse:collapse;">
+          <div class="table-wrapper">
+            <table class="data-table">
               <thead>
-                <tr style="border-bottom: 2px solid var(--border-dark); color: var(--text-main); font-weight: 800; font-size: 0.85rem; text-transform: uppercase;">
-                  <th style="padding: 0.85rem 1rem;">Category</th>
-                  <th style="padding: 0.85rem 1rem;">Severity</th>
-                  <th style="padding: 0.85rem 1rem;">Resolution SLA Target</th>
-                  <th style="padding: 0.85rem 1rem;">Early Warning Threshold</th>
+                <tr>
+                  <th>Category</th>
+                  <th>Severity</th>
+                  <th>Resolution SLA Target</th>
+                  <th>Early Warning Threshold</th>
                 </tr>
               </thead>
               <tbody>
-                ${data.rules.map(r => `
-                  <tr style="border-bottom: 1px solid var(--border-color);">
-                    <td style="padding: 0.85rem 1rem;"><strong>${r.category}</strong></td>
-                    <td style="padding: 0.85rem 1rem;"><span class="badge badge-${r.severity.toLowerCase()}">${r.severity}</span></td>
-                    <td style="padding: 0.85rem 1rem; font-weight: 700;">${r.resolution_hours} Hours</td>
-                    <td style="padding: 0.85rem 1rem; font-weight: 600; color: var(--text-sub);">${r.warning_hours} Hours</td>
+                ${data.rules.map((r) => `
+                  <tr>
+                    <td><strong>${app.escapeHtml(r.category)}</strong></td>
+                    <td><span class="badge badge-${app.escapeHtml(r.severity.toLowerCase())}">${app.escapeHtml(r.severity)}</span></td>
+                    <td><strong>${r.resolution_hours} Hours</strong></td>
+                    <td style="color:var(--text-sub);">${r.warning_hours} Hours</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -184,8 +224,7 @@ const adminDashboard = {
           </div>
         `;
       } else {
-        const table = document.getElementById('slaRulesTable');
-        if (table) table.innerHTML = `<div style="padding: 1rem 0; color: var(--accent-crimson); font-weight: 700;">Failed to load SLA rules.</div>`;
+        table.innerHTML = `<div class="empty-state" style="color:var(--accent-crimson);">Failed to load SLA rules.</div>`;
       }
     } catch (err) {
       console.error('Failed to load SLA rules:', err);
@@ -196,10 +235,10 @@ const adminDashboard = {
     container.innerHTML = `
       <div class="glass-panel">
         <div class="panel-header">
-          <h2 class="panel-title">Users & Maintenance Teams Roster</h2>
+          <h2 class="panel-title">Users and Maintenance Teams Roster</h2>
         </div>
         <div id="usersTable">
-          <div style="padding: 1.5rem 0; color: var(--text-sub); font-weight: 600;">Loading users and teams...</div>
+          <div class="empty-state">Loading users and teams...</div>
         </div>
       </div>
     `;
@@ -209,26 +248,28 @@ const adminDashboard = {
         headers: { 'Authorization': `Bearer ${auth.token}` }
       });
       const data = await res.json();
+      const table = document.getElementById('usersTable');
+      if (!table) return;
+
       if (data.success && data.users) {
-        const table = document.getElementById('usersTable');
         table.innerHTML = `
-          <div style="overflow-x: auto;">
-            <table style="width:100%; text-align:left; border-collapse:collapse;">
+          <div class="table-wrapper">
+            <table class="data-table">
               <thead>
-                <tr style="border-bottom: 2px solid var(--border-dark); color: var(--text-main); font-weight: 800; font-size: 0.85rem; text-transform: uppercase;">
-                  <th style="padding: 0.85rem 1rem;">Name</th>
-                  <th style="padding: 0.85rem 1rem;">Email</th>
-                  <th style="padding: 0.85rem 1rem;">System Role</th>
-                  <th style="padding: 0.85rem 1rem;">Assigned Maintenance Team</th>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>System Role</th>
+                  <th>Assigned Team</th>
                 </tr>
               </thead>
               <tbody>
-                ${data.users.map(u => `
-                  <tr style="border-bottom: 1px solid var(--border-color);">
-                    <td style="padding: 0.85rem 1rem;"><strong>${u.name}</strong></td>
-                    <td style="padding: 0.85rem 1rem; color: var(--text-muted);">${u.email}</td>
-                    <td style="padding: 0.85rem 1rem;"><span class="badge ${u.role === 'ADMIN' ? 'badge-critical' : u.role === 'MAINTENANCE' ? 'badge-primary' : 'badge-low'}">${u.role}</span></td>
-                    <td style="padding: 0.85rem 1rem; font-weight: 600;">${u.team_name || '—'}</td>
+                ${data.users.map((u) => `
+                  <tr>
+                    <td><strong>${app.escapeHtml(u.name)}</strong></td>
+                    <td style="color:var(--text-muted);">${app.escapeHtml(u.email)}</td>
+                    <td><span class="badge ${u.role === 'ADMIN' ? 'badge-critical' : u.role === 'MAINTENANCE' ? 'badge-primary' : 'badge-low'}">${app.escapeHtml(u.role)}</span></td>
+                    <td>${app.escapeHtml(u.team_name || 'Unassigned')}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -236,13 +277,12 @@ const adminDashboard = {
           </div>
         `;
       } else {
-        const table = document.getElementById('usersTable');
-        if (table) table.innerHTML = `<div style="padding: 1rem 0; color: var(--accent-crimson); font-weight: 700;">${data.error || 'Failed to load users roster'}</div>`;
+        table.innerHTML = `<div class="empty-state" style="color:var(--accent-crimson);">${app.escapeHtml(data.error || 'Failed to load users roster')}</div>`;
       }
     } catch (err) {
       console.error('Failed to load users:', err);
       const table = document.getElementById('usersTable');
-      if (table) table.innerHTML = `<div style="padding: 1rem 0; color: var(--accent-crimson); font-weight: 700;">Network error loading users roster.</div>`;
+      if (table) table.innerHTML = `<div class="empty-state" style="color:var(--accent-crimson);">Network error loading users roster.</div>`;
     }
   }
 };

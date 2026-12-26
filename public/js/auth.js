@@ -1,6 +1,6 @@
 /**
  * CAMFIX Client Auth Manager
- * Manages JWT tokens, user profiles, and quick persona switcher
+ * Manages JWT tokens, user profiles, and quick persona login
  */
 
 const auth = {
@@ -19,6 +19,7 @@ const auth = {
     localStorage.setItem('camfix_token', token);
     localStorage.setItem('camfix_user', JSON.stringify(user));
     app.updateUserUI();
+    app.fetchNotifications();
   },
 
   clearSession() {
@@ -46,7 +47,7 @@ const auth = {
       if (data.success) {
         this.setSession(data.token, data.user);
         app.closeModal('authModal');
-        app.showToast(`Welcome back, ${data.user.name}!`, 'success');
+        app.showToast(`Welcome back, ${data.user.name}`, 'success');
         app.navigate('dashboard');
       } else {
         app.showToast(data.error || 'Login failed', 'error');
@@ -74,7 +75,7 @@ const auth = {
       if (data.success) {
         this.setSession(data.token, data.user);
         app.closeModal('authModal');
-        app.showToast(`Account registered successfully!`, 'success');
+        app.showToast('Account registered successfully', 'success');
         app.navigate('dashboard');
       } else {
         app.showToast(data.error || 'Registration failed', 'error');
@@ -96,13 +97,13 @@ const auth = {
       if (data.success) {
         this.setSession(data.token, data.user);
         app.closeModal('authModal');
-        app.showToast(`Logged in as ${data.user.name} (${data.user.role})`, 'success');
+        app.showToast(`Signed in as ${data.user.name} (${data.user.role})`, 'success');
         app.navigate('dashboard');
       } else {
         app.showToast(data.error || 'Quick login failed', 'error');
       }
     } catch (err) {
-      app.showToast('Failed to switch user persona', 'error');
+      app.showToast('Failed to switch user account', 'error');
     }
   },
 

@@ -14,16 +14,13 @@ const studentDashboard = {
       <div class="dashboard-header">
         <div class="dash-title">
           <h1>Student Issue Portal</h1>
-          <p>Welcome back, <strong>${user.name}</strong>. Report, track, and verify campus infrastructure fixes.</p>
+          <p>Welcome back, <strong>${app.escapeHtml(user.name)}</strong>. Report, track, and verify campus infrastructure fixes.</p>
         </div>
         <div class="dash-actions">
-          <button class="btn btn-primary" onclick="studentDashboard.openReportModal()">
-            <span>+</span> Report New Issue
-          </button>
+          <button type="button" class="btn btn-primary" onclick="studentDashboard.openReportModal()">Report New Issue</button>
         </div>
       </div>
 
-      <!-- Quick KPI Stats -->
       <div class="stats-grid" id="studentKpis">
         <div class="stat-card total-card">
           <div class="stat-info"><span class="stat-value" id="stTotal">0</span><span class="stat-label">My Reports</span></div>
@@ -39,20 +36,18 @@ const studentDashboard = {
         </div>
       </div>
 
-      <!-- Action Required Verification Section (If any awaiting student action) -->
       <div id="studentVerificationAlerts"></div>
 
-      <!-- My Reported Issues List -->
       <div class="glass-panel">
         <div class="panel-header">
           <h2 class="panel-title">My Infrastructure Reports</h2>
           <div class="panel-actions">
-            <button class="btn btn-outline-sm" onclick="studentDashboard.loadStudentIssues()">Refresh</button>
+            <button type="button" class="btn btn-outline-sm" onclick="studentDashboard.loadStudentIssues()">Refresh</button>
           </div>
         </div>
 
         <div class="issue-grid" id="studentIssueGrid">
-          <div class="text-sub">Loading your reports...</div>
+          <div class="empty-state">Loading your reports...</div>
         </div>
       </div>
     `;
@@ -77,16 +72,16 @@ const studentDashboard = {
   populateBuildingDropdown() {
     const sel = document.getElementById('repBuilding');
     if (!sel) return;
-    sel.innerHTML = '<option value="">Select Building...</option>' + 
-      this.buildingsData.map(b => `<option value="${b.id}">${b.code} — ${b.name}</option>`).join('');
+    sel.innerHTML = '<option value="">Select Building</option>' +
+      this.buildingsData.map((b) => `<option value="${b.id}">${app.escapeHtml(b.code)} - ${app.escapeHtml(b.name)}</option>`).join('');
   },
 
   onBuildingChange() {
     const bId = parseInt(document.getElementById('repBuilding').value, 10);
     const flSel = document.getElementById('repFloor');
     const rmInput = document.getElementById('repRoom');
-    
-    flSel.innerHTML = '<option value="">Select Floor...</option>';
+
+    flSel.innerHTML = '<option value="">Select Floor</option>';
     rmInput.value = '';
     rmInput.disabled = true;
 
@@ -95,9 +90,9 @@ const studentDashboard = {
       return;
     }
 
-    const b = this.buildingsData.find(x => x.id === bId);
+    const b = this.buildingsData.find((x) => x.id === bId);
     if (b && b.floors) {
-      flSel.innerHTML += b.floors.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+      flSel.innerHTML += b.floors.map((f) => `<option value="${f.id}">${app.escapeHtml(f.name)}</option>`).join('');
       flSel.disabled = false;
     }
   },
@@ -105,13 +100,7 @@ const studentDashboard = {
   onFloorChange() {
     const fId = parseInt(document.getElementById('repFloor').value, 10);
     const rmInput = document.getElementById('repRoom');
-    
-    if (!fId) {
-      rmInput.disabled = true;
-      return;
-    }
-
-    rmInput.disabled = false;
+    rmInput.disabled = !fId;
   },
 
   onSeverityChange(elem) {
@@ -120,51 +109,53 @@ const studentDashboard = {
     elem.className = `severity-select severity-${val}`;
   },
 
-  openReportModal() {
+  async openReportModal() {
     if (!auth.token) {
-      app.showToast('Please login to report an issue', 'warning');
+      app.showToast('Please sign in to report an issue', 'warning');
       app.toggleAuthModal();
       return;
+    }
+    if (this.buildingsData.length === 0) {
+      await this.loadBuildings();
     }
     this.selectedQrAsset = null;
     document.getElementById('qrAutoPopulatedBanner').style.display = 'none';
     document.getElementById('issueReportForm').reset();
+    document.getElementById('imagePreviewBox').style.display = 'none';
     const repSev = document.getElementById('repSeverity');
     if (repSev) this.onSeverityChange(repSev);
     this.populateBuildingDropdown();
+    document.getElementById('repFloor').disabled = true;
+    document.getElementById('repRoom').disabled = true;
     app.openModal('reportIssueModal');
   },
 
   async openReportModalWithQr(asset) {
-    this.openReportModal();
+    await this.openReportModal();
+    if (!auth.token) return;
+
     this.selectedQrAsset = asset;
 
-    // Auto-populate Building, Floor, Room, Asset
     const banner = document.getElementById('qrAutoPopulatedBanner');
     const details = document.getElementById('qrBannerDetails');
     banner.style.display = 'flex';
-    details.innerHTML = `<strong>${asset.building.code}</strong> • ${asset.floor.name} • Room ${asset.room.number} • <strong>${asset.name} (${asset.asset_id})</strong>`;
+    details.innerHTML = `<strong>${app.escapeHtml(asset.building.code)}</strong> | ${app.escapeHtml(asset.floor.name)} | Room ${app.escapeHtml(asset.room.number)} | <strong>${app.escapeHtml(asset.name)} (${app.escapeHtml(asset.asset_id)})</strong>`;
 
-    // Preselect building
     const repBuilding = document.getElementById('repBuilding');
     repBuilding.value = asset.building.id;
     this.onBuildingChange();
 
-    // Preselect floor
     const repFloor = document.getElementById('repFloor');
     repFloor.value = asset.floor.id;
     this.onFloorChange();
 
-    // Enter room number
     const repRoom = document.getElementById('repRoom');
     repRoom.value = asset.room.number || asset.room.name || '';
     repRoom.disabled = false;
 
-    // Enter asset
     const repAsset = document.getElementById('repAsset');
     if (repAsset) repAsset.value = `${asset.name} (${asset.asset_id})`;
 
-    // Preselect category if available
     const repCategory = document.getElementById('repCategory');
     if (asset.category && repCategory.querySelector(`option[value="${asset.category}"]`)) {
       repCategory.value = asset.category;
@@ -175,6 +166,9 @@ const studentDashboard = {
     this.selectedQrAsset = null;
     document.getElementById('qrAutoPopulatedBanner').style.display = 'none';
     document.getElementById('issueReportForm').reset();
+    document.getElementById('imagePreviewBox').style.display = 'none';
+    document.getElementById('repFloor').disabled = true;
+    document.getElementById('repRoom').disabled = true;
     this.populateBuildingDropdown();
   },
 
@@ -185,7 +179,7 @@ const studentDashboard = {
 
     if (file) {
       const reader = new FileReader();
-      reader.onload = function(evt) {
+      reader.onload = function (evt) {
         img.src = evt.target.result;
         box.style.display = 'block';
       };
@@ -236,13 +230,13 @@ const studentDashboard = {
       if (data.success) {
         app.closeModal('reportIssueModal');
 
-        // Check if duplicate warning returned
         if (data.duplicateCheck && data.duplicateCheck.isDuplicate) {
-          app.showToast(`⚠️ Report linked to active duplicate issue ${data.duplicateCheck.primaryIssue.issue_code}!`, 'warning');
+          app.showToast(`Report linked to active duplicate issue ${data.duplicateCheck.primaryIssue.issue_code}`, 'warning');
         } else {
-          app.showToast(`Issue ${data.issue.issue_code} reported! Priority calculated: ${data.issue.priority}`, 'success');
+          app.showToast(`Issue ${data.issue.issue_code} reported. Priority: ${data.issue.priority}`, 'success');
         }
 
+        app.checkEmergencyAlerts();
         this.loadStudentIssues();
       } else {
         app.showToast(data.error || 'Failed to submit report', 'error');
@@ -273,34 +267,39 @@ const studentDashboard = {
 
   renderKpis(issues) {
     const total = issues.length;
-    const open = issues.filter(i => ['REPORTED', 'VERIFIED', 'ASSIGNED', 'IN_PROGRESS', 'REOPENED'].includes(i.status)).length;
-    const verify = issues.filter(i => i.status === 'AWAITING_VERIFICATION').length;
-    const closed = issues.filter(i => i.status === 'CLOSED').length;
+    const open = issues.filter((i) => ['REPORTED', 'VERIFIED', 'ASSIGNED', 'IN_PROGRESS', 'REOPENED'].includes(i.status)).length;
+    const verify = issues.filter((i) => i.status === 'AWAITING_VERIFICATION').length;
+    const closed = issues.filter((i) => i.status === 'CLOSED').length;
 
-    document.getElementById('stTotal').innerText = total;
-    document.getElementById('stOpen').innerText = open;
-    document.getElementById('stVerify').innerText = verify;
-    document.getElementById('stClosed').innerText = closed;
+    const stTotal = document.getElementById('stTotal');
+    if (stTotal) stTotal.innerText = total;
+    const stOpen = document.getElementById('stOpen');
+    if (stOpen) stOpen.innerText = open;
+    const stVerify = document.getElementById('stVerify');
+    if (stVerify) stVerify.innerText = verify;
+    const stClosed = document.getElementById('stClosed');
+    if (stClosed) stClosed.innerText = closed;
   },
 
   renderVerificationAlerts(issues) {
-    const verifyIssues = issues.filter(i => i.status === 'AWAITING_VERIFICATION');
+    const verifyIssues = issues.filter((i) => i.status === 'AWAITING_VERIFICATION');
     const container = document.getElementById('studentVerificationAlerts');
+    if (!container) return;
 
     if (verifyIssues.length === 0) {
       container.innerHTML = '';
       return;
     }
 
-    container.innerHTML = verifyIssues.map(i => `
+    container.innerHTML = verifyIssues.map((i) => `
       <div class="verification-proof-box">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="verification-alert-row">
           <div>
             <span class="badge badge-high">Verification Required</span>
-            <h3>Issue ${i.issue_code}: Technician Completed Resolution Work</h3>
-            <p>${i.category} in ${i.building_code} • Room ${i.room_number}</p>
+            <h3>Issue ${app.escapeHtml(i.issue_code)}: Technician Completed Work</h3>
+            <p>${app.escapeHtml(i.category)} in ${app.escapeHtml(i.building_code)}, Room ${app.escapeHtml(i.room_number)}</p>
           </div>
-          <button class="btn btn-primary" onclick="app.viewIssueDetail(${i.id})">Review Proof & Verify</button>
+          <button type="button" class="btn btn-primary" onclick="app.viewIssueDetail(${i.id})">Review Proof and Verify</button>
         </div>
       </div>
     `).join('');
@@ -308,39 +307,44 @@ const studentDashboard = {
 
   renderIssueGrid(issues) {
     const grid = document.getElementById('studentIssueGrid');
+    if (!grid) return;
     if (issues.length === 0) {
       grid.innerHTML = '<div class="empty-state">You have not submitted any issue reports yet.</div>';
       return;
     }
 
-    grid.innerHTML = issues.map(i => `
-      <div class="issue-card ${i.priority === 'CRITICAL' ? 'critical-border' : ''}" onclick="app.viewIssueDetail(${i.id})">
+    grid.innerHTML = issues.map((i) => `
+      <div class="issue-card clickable ${i.priority === 'CRITICAL' ? 'critical-border' : ''}" onclick="app.viewIssueDetail(${i.id})">
         <div class="issue-card-header">
-          <span class="issue-code">${i.issue_code}</span>
-          <span class="status-badge status-${i.status.toLowerCase()}">${i.status.replace('_', ' ')}</span>
+          <span class="issue-code">${app.escapeHtml(i.issue_code)}</span>
+          <span class="status-badge status-${app.escapeHtml(i.status.toLowerCase())}">${app.escapeHtml(i.status.replace(/_/g, ' '))}</span>
         </div>
         <div class="issue-meta-row">
-          <span class="badge badge-${i.priority.toLowerCase()}">${i.priority}</span>
-          <span>• ${new Date(i.created_at).toLocaleDateString()}</span>
+          <span class="badge badge-${app.escapeHtml(i.priority.toLowerCase())}">${app.escapeHtml(i.priority)}</span>
+          <span class="meta-divider">|</span>
+          <span>${new Date(i.created_at).toLocaleDateString()}</span>
         </div>
-        <p class="issue-desc">${i.description}</p>
+        <p class="issue-desc">${app.escapeHtml(i.description)}</p>
         <div class="location-tag">
-          ${i.building_code} • Floor ${i.floor_number} • Room ${i.room_number} ${i.asset_code ? `(${i.asset_code})` : ''}
+          <span>${app.escapeHtml(i.building_code)}</span>
+          <span class="meta-divider">|</span>
+          <span>Floor ${app.escapeHtml(i.floor_number)}</span>
+          <span class="meta-divider">|</span>
+          <span>Room ${app.escapeHtml(i.room_number)}${i.asset_code ? ` (${app.escapeHtml(i.asset_code)})` : ''}</span>
         </div>
-        <!-- Process Dates Box -->
-        <div class="process-dates-box" style="background:#f8fafc; border:1px solid var(--border-color); padding:0.45rem 0.65rem; font-size:0.75rem; display:flex; flex-direction:column; gap:0.2rem; margin-top:0.5rem;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="color:var(--text-sub); font-weight:700;">📅 Reported:</span>
-            <strong style="color:var(--text-main);">${new Date(i.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong>
+        <div class="process-dates-box">
+          <div class="process-date-row">
+            <span>Reported</span>
+            <strong>${new Date(i.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong>
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="color:var(--text-sub); font-weight:700;">⏳ SLA Deadline:</span>
-            <strong style="color:var(--text-main);">${i.sla_deadline ? new Date(i.sla_deadline).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'Monitored'}</strong>
+          <div class="process-date-row">
+            <span>SLA Deadline</span>
+            <strong>${i.sla_deadline ? new Date(i.sla_deadline).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'Monitored'}</strong>
           </div>
           ${i.updated_at ? `
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="color:var(--text-sub); font-weight:700;">🔄 Last Step:</span>
-            <strong style="color:var(--text-main);">${new Date(i.updated_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong>
+          <div class="process-date-row">
+            <span>Last Step</span>
+            <strong>${new Date(i.updated_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong>
           </div>
           ` : ''}
         </div>
@@ -369,6 +373,7 @@ const studentDashboard = {
       if (data.success) {
         app.closeModal('issueDetailModal');
         app.showToast(data.message, confirmed ? 'success' : 'warning');
+        app.checkEmergencyAlerts();
         this.loadStudentIssues();
       } else {
         app.showToast(data.error || 'Verification failed', 'error');

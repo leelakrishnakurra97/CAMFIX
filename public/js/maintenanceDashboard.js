@@ -13,19 +13,18 @@ const maintenanceDashboard = {
     container.innerHTML = `
       <div class="dashboard-header">
         <div class="dash-title">
-          <h1>IT Tech & Central Maintenance Control Desk</h1>
-          <p>Control Desk Lead: <strong>${user.name}</strong> • Dispatch Center: <strong>Central Campus Control</strong></p>
+          <h1>IT Tech and Maintenance Control Desk</h1>
+          <p>Lead: <strong>${app.escapeHtml(user.name)}</strong> | Dispatch Center: <strong>Central Campus Control</strong></p>
         </div>
         <div class="dash-actions">
-          <button class="btn btn-outline" onclick="maintenanceDashboard.loadIssues()">Refresh Control Queue</button>
+          <button type="button" class="btn btn-outline" onclick="maintenanceDashboard.refreshActiveTab()">Refresh Queue</button>
         </div>
       </div>
 
-      <!-- Control Desk Sub-Tabs -->
-      <div class="auth-tabs" style="margin-bottom: 1.75rem;">
-        <button class="auth-tab ${this.activeTab === 'workload' ? 'active' : ''}" id="maintTabWorkload" onclick="maintenanceDashboard.switchTab('workload')">Workload & Dispatch Queue</button>
-        <button class="auth-tab ${this.activeTab === 'campus-map' ? 'active' : ''}" id="maintTabMap" onclick="maintenanceDashboard.switchTab('campus-map')">Campus Distribution Map</button>
-        <button class="auth-tab ${this.activeTab === 'analytics' ? 'active' : ''}" id="maintTabAnalytics" onclick="maintenanceDashboard.switchTab('analytics')">Facility & SLA Controls</button>
+      <div class="auth-tabs" id="maintSubTabs">
+        <button type="button" class="auth-tab ${this.activeTab === 'workload' ? 'active' : ''}" id="maintTabWorkload" onclick="maintenanceDashboard.switchTab('workload')">Workload and Dispatch Queue</button>
+        <button type="button" class="auth-tab ${this.activeTab === 'campus-map' ? 'active' : ''}" id="maintTabMap" onclick="maintenanceDashboard.switchTab('campus-map')">Campus Distribution Map</button>
+        <button type="button" class="auth-tab ${this.activeTab === 'analytics' ? 'active' : ''}" id="maintTabAnalytics" onclick="maintenanceDashboard.switchTab('analytics')">Facility and SLA Controls</button>
       </div>
 
       <div id="maintTabContent"></div>
@@ -34,41 +33,48 @@ const maintenanceDashboard = {
     await this.switchTab(this.activeTab);
   },
 
+  refreshActiveTab() {
+    if (this.activeTab === 'workload') {
+      this.loadIssues();
+    } else if (this.activeTab === 'campus-map') {
+      campusMap.loadMap();
+    } else {
+      adminDashboard.switchTab(adminDashboard.activeTab);
+    }
+  },
+
   async switchTab(tabName) {
     this.activeTab = tabName;
     const content = document.getElementById('maintTabContent');
     if (!content) return;
 
-    // Update active tab buttons
-    document.querySelectorAll('.auth-tabs .auth-tab').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('#maintSubTabs .auth-tab').forEach((btn) => btn.classList.remove('active'));
     if (tabName === 'workload' && document.getElementById('maintTabWorkload')) document.getElementById('maintTabWorkload').classList.add('active');
     if (tabName === 'campus-map' && document.getElementById('maintTabMap')) document.getElementById('maintTabMap').classList.add('active');
     if (tabName === 'analytics' && document.getElementById('maintTabAnalytics')) document.getElementById('maintTabAnalytics').classList.add('active');
 
     if (tabName === 'workload') {
       content.innerHTML = `
-        <!-- Workload KPI Summary -->
         <div class="stats-grid">
           <div class="stat-card total-card">
-            <div class="stat-info"><span class="stat-value" id="techAssigned">0</span><span class="stat-label">Assigned Workload</span></div>
+            <div class="stat-info"><span class="stat-value" id="techAssigned">0</span><span class="stat-label">Active Workload</span></div>
           </div>
           <div class="stat-card critical-card">
             <div class="stat-info"><span class="stat-value" id="techCritical">0</span><span class="stat-label">Critical Priority</span></div>
           </div>
           <div class="stat-card open-card">
-            <div class="stat-info"><span class="stat-value" id="techDueSoon">0</span><span class="stat-label">Due Soon (&lt; 2h)</span></div>
+            <div class="stat-info"><span class="stat-value" id="techDueSoon">0</span><span class="stat-label">Due Soon (Under 2h)</span></div>
           </div>
           <div class="stat-card breached-card">
             <div class="stat-info"><span class="stat-value" id="techBreached">0</span><span class="stat-label">SLA Breached</span></div>
           </div>
         </div>
 
-        <!-- Filter Controls Bar -->
         <div class="filter-bar">
           <div class="filter-group">
-            <label>Status</label>
+            <label for="maintFilterStatus">Status</label>
             <select id="maintFilterStatus" onchange="maintenanceDashboard.applyFilters()">
-              <option value="">All Active Statuses</option>
+              <option value="">All Statuses</option>
               <option value="ASSIGNED">Assigned</option>
               <option value="IN_PROGRESS">In Progress</option>
               <option value="REOPENED">Reopened</option>
@@ -78,7 +84,7 @@ const maintenanceDashboard = {
           </div>
 
           <div class="filter-group">
-            <label>Priority</label>
+            <label for="maintFilterPriority">Priority</label>
             <select id="maintFilterPriority" onchange="maintenanceDashboard.applyFilters()">
               <option value="">All Priorities</option>
               <option value="CRITICAL">Critical Only</option>
@@ -89,7 +95,7 @@ const maintenanceDashboard = {
           </div>
 
           <div class="filter-group">
-            <label>SLA Status</label>
+            <label for="maintFilterSla">SLA Status</label>
             <select id="maintFilterSla" onchange="maintenanceDashboard.applyFilters()">
               <option value="">All SLA States</option>
               <option value="BREACHED">Breached</option>
@@ -99,19 +105,18 @@ const maintenanceDashboard = {
           </div>
 
           <div class="filter-group" style="flex:2;">
-            <label>Search Keyword</label>
-            <input type="text" id="maintFilterSearch" placeholder="Search by Issue #, description, room..." oninput="maintenanceDashboard.applyFilters()">
+            <label for="maintFilterSearch">Search</label>
+            <input type="text" id="maintFilterSearch" placeholder="Search by issue code, description, or room" oninput="maintenanceDashboard.applyFilters()">
           </div>
         </div>
 
-        <!-- Workload Queue List -->
         <div class="glass-panel">
           <div class="panel-header">
-            <h2 class="panel-title">Central Campus Workload & Dispatch Queue</h2>
+            <h2 class="panel-title">Central Campus Dispatch Queue</h2>
           </div>
 
           <div class="issue-grid" id="maintIssueGrid">
-            <div class="text-sub">Loading workload queue...</div>
+            <div class="empty-state">Loading workload queue...</div>
           </div>
         </div>
       `;
@@ -144,34 +149,44 @@ const maintenanceDashboard = {
   },
 
   renderKpis(issues) {
-    const assigned = issues.filter(i => i.status !== 'CLOSED').length;
-    const critical = issues.filter(i => i.priority === 'CRITICAL' && i.status !== 'CLOSED').length;
-    const dueSoon = issues.filter(i => i.sla_status === 'APPROACHING DEADLINE' && i.status !== 'CLOSED').length;
-    const breached = issues.filter(i => i.sla_status === 'BREACHED' && i.status !== 'CLOSED').length;
+    const assigned = issues.filter((i) => i.status !== 'CLOSED').length;
+    const critical = issues.filter((i) => i.priority === 'CRITICAL' && i.status !== 'CLOSED').length;
+    const dueSoon = issues.filter((i) => i.sla_status === 'APPROACHING DEADLINE' && i.status !== 'CLOSED').length;
+    const breached = issues.filter((i) => i.sla_status === 'BREACHED' && i.status !== 'CLOSED').length;
 
-    document.getElementById('techAssigned').innerText = assigned;
-    document.getElementById('techCritical').innerText = critical;
-    document.getElementById('techDueSoon').innerText = dueSoon;
-    document.getElementById('techBreached').innerText = breached;
+    const assignedEl = document.getElementById('techAssigned');
+    if (assignedEl) assignedEl.innerText = assigned;
+    const criticalEl = document.getElementById('techCritical');
+    if (criticalEl) criticalEl.innerText = critical;
+    const dueSoonEl = document.getElementById('techDueSoon');
+    if (dueSoonEl) dueSoonEl.innerText = dueSoon;
+    const breachedEl = document.getElementById('techBreached');
+    if (breachedEl) breachedEl.innerText = breached;
   },
 
   applyFilters() {
-    const status = document.getElementById('maintFilterStatus').value;
-    const priority = document.getElementById('maintFilterPriority').value;
-    const sla = document.getElementById('maintFilterSla').value;
-    const search = document.getElementById('maintFilterSearch').value.toLowerCase().trim();
+    const statusEl = document.getElementById('maintFilterStatus');
+    const priorityEl = document.getElementById('maintFilterPriority');
+    const slaEl = document.getElementById('maintFilterSla');
+    const searchEl = document.getElementById('maintFilterSearch');
+    if (!statusEl || !priorityEl || !slaEl || !searchEl) return;
+
+    const status = statusEl.value;
+    const priority = priorityEl.value;
+    const sla = slaEl.value;
+    const search = searchEl.value.toLowerCase().trim();
 
     let filtered = this.currentIssues;
 
-    if (status) filtered = filtered.filter(i => i.status === status);
-    if (priority) filtered = filtered.filter(i => i.priority === priority);
-    if (sla) filtered = filtered.filter(i => i.sla_status === sla);
+    if (status) filtered = filtered.filter((i) => i.status === status);
+    if (priority) filtered = filtered.filter((i) => i.priority === priority);
+    if (sla) filtered = filtered.filter((i) => i.sla_status === sla);
     if (search) {
-      filtered = filtered.filter(i => 
-        i.issue_code.toLowerCase().includes(search) ||
-        i.description.toLowerCase().includes(search) ||
-        i.building_code.toLowerCase().includes(search) ||
-        i.room_number.toLowerCase().includes(search)
+      filtered = filtered.filter((i) =>
+        (i.issue_code || '').toLowerCase().includes(search) ||
+        (i.description || '').toLowerCase().includes(search) ||
+        (i.building_code || '').toLowerCase().includes(search) ||
+        String(i.room_number || '').toLowerCase().includes(search)
       );
     }
 
@@ -180,12 +195,14 @@ const maintenanceDashboard = {
 
   renderGrid(issues) {
     const grid = document.getElementById('maintIssueGrid');
+    if (!grid) return;
+
     if (issues.length === 0) {
       grid.innerHTML = '<div class="empty-state">No matching maintenance tasks in queue.</div>';
       return;
     }
 
-    grid.innerHTML = issues.map(i => {
+    grid.innerHTML = issues.map((i) => {
       let slaClass = 'sla-on-track';
       if (i.sla_status === 'BREACHED') slaClass = 'sla-breached';
       else if (i.sla_status === 'APPROACHING DEADLINE') slaClass = 'sla-approaching';
@@ -193,51 +210,54 @@ const maintenanceDashboard = {
       return `
         <div class="issue-card ${i.priority === 'CRITICAL' ? 'critical-border' : ''}">
           <div class="issue-card-header">
-            <span class="issue-code">${i.issue_code}</span>
-            <span class="status-badge status-${i.status.toLowerCase()}">${i.status.replace('_', ' ')}</span>
+            <span class="issue-code">${app.escapeHtml(i.issue_code)}</span>
+            <span class="status-badge status-${app.escapeHtml(i.status.toLowerCase())}">${app.escapeHtml(i.status.replace(/_/g, ' '))}</span>
           </div>
 
           <div class="issue-meta-row">
-            <span class="badge badge-${i.priority.toLowerCase()}">${i.priority}</span>
-            <span class="sla-tag ${slaClass}">${i.sla_time_remaining || 'SLA Monitored'}</span>
+            <span class="badge badge-${app.escapeHtml(i.priority.toLowerCase())}">${app.escapeHtml(i.priority)}</span>
+            <span class="sla-tag ${slaClass}">${app.escapeHtml(i.sla_time_remaining || 'SLA Monitored')}</span>
           </div>
 
-          <p class="issue-desc"><strong>[${i.category}]</strong> ${i.description}</p>
-          
+          <p class="issue-desc"><strong>[${app.escapeHtml(i.category)}]</strong> ${app.escapeHtml(i.description)}</p>
+
           <div class="location-tag">
-            ${i.building_code} • Floor ${i.floor_number} • Room ${i.room_number} ${i.asset_code ? `(${i.asset_code})` : ''}
+            <span>${app.escapeHtml(i.building_code)}</span>
+            <span class="meta-divider">|</span>
+            <span>Floor ${app.escapeHtml(i.floor_number)}</span>
+            <span class="meta-divider">|</span>
+            <span>Room ${app.escapeHtml(i.room_number)}${i.asset_code ? ` (${app.escapeHtml(i.asset_code)})` : ''}</span>
           </div>
 
-          <!-- Process Dates Timeline Box -->
-          <div class="process-dates-box" style="background:#f8fafc; border:1px solid var(--border-color); padding:0.5rem 0.65rem; font-size:0.75rem; display:flex; flex-direction:column; gap:0.25rem;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="color:var(--text-sub); font-weight:700;">📅 Reported:</span>
-              <strong style="color:var(--text-main);">${new Date(i.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong>
+          <div class="process-dates-box">
+            <div class="process-date-row">
+              <span>Reported</span>
+              <strong>${new Date(i.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong>
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="color:var(--text-sub); font-weight:700;">⏳ SLA Deadline:</span>
-              <strong style="color:var(--text-main);">${i.sla_deadline ? new Date(i.sla_deadline).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'Monitored'}</strong>
+            <div class="process-date-row">
+              <span>SLA Deadline</span>
+              <strong>${i.sla_deadline ? new Date(i.sla_deadline).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'Monitored'}</strong>
             </div>
             ${i.updated_at ? `
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="color:var(--text-sub); font-weight:700;">🔄 Last Step:</span>
-              <strong style="color:var(--text-main);">${new Date(i.updated_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong>
+            <div class="process-date-row">
+              <span>Last Step</span>
+              <strong>${new Date(i.updated_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong>
             </div>
             ` : ''}
           </div>
 
           ${i.reopen_count > 0 ? `
-            <div style="background:#fee2e2; color:#991b1b; border:1px solid #0f172a; padding:0.4rem 0.6rem; font-size:0.75rem; font-weight:700;">
-              Reopened by student (${i.reopen_count}x). Reason: ${i.reopen_reason || 'N/A'}
+            <div class="reopen-notice">
+              Reopened by student (${i.reopen_count}x). Reason: ${app.escapeHtml(i.reopen_reason || 'N/A')}
             </div>
           ` : ''}
 
-          <div class="issue-card-actions" style="margin-top:0.85rem; display:flex; flex-direction:column; gap:0.5rem;">
-            <div style="display:flex; gap:0.5rem; width:100%;">
-              <button class="btn btn-outline-sm" style="flex:1; text-align:center; justify-content:center;" onclick="app.viewIssueDetail(${i.id})">Details & Proof</button>
-              <button class="btn btn-outline-sm" style="flex:1; text-align:center; justify-content:center; background:#f0f9ff; color:#0369a1; border-color:#0284c7;" onclick="app.openShareModal(${i.id})">📱 Share Complaint</button>
+          <div class="issue-card-actions">
+            <div class="issue-card-action-row">
+              <button type="button" class="btn btn-outline-sm" onclick="app.viewIssueDetail(${i.id})">Details and Proof</button>
+              <button type="button" class="btn btn-secondary-info btn-sm" onclick="app.openShareModal(${i.id})">Share Slip</button>
             </div>
-            <div style="width:100%;">
+            <div>
               ${this.renderActionButtons(i)}
             </div>
           </div>
@@ -248,14 +268,14 @@ const maintenanceDashboard = {
 
   renderActionButtons(issue) {
     if (issue.status === 'ASSIGNED' || issue.status === 'REPORTED' || issue.status === 'VERIFIED') {
-      return `<button class="btn btn-primary btn-sm" style="width:100%; text-align:center; justify-content:center;" onclick="maintenanceDashboard.updateStatus(${issue.id}, 'IN_PROGRESS')">Accept & Start Work</button>`;
+      return `<button type="button" class="btn btn-primary btn-sm btn-block" onclick="maintenanceDashboard.updateStatus(${issue.id}, 'IN_PROGRESS')">Accept and Start Work</button>`;
     } else if (issue.status === 'IN_PROGRESS' || issue.status === 'REOPENED') {
-      return `<button class="btn btn-success btn-sm" style="width:100%; text-align:center; justify-content:center;" onclick="maintenanceDashboard.openResolutionModal(${issue.id})">Upload Fix Photo & Resolve</button>`;
+      return `<button type="button" class="btn btn-success btn-sm btn-block" onclick="maintenanceDashboard.openResolutionModal(${issue.id})">Upload Fix Proof and Resolve</button>`;
     } else {
       return `
-        <div style="width:100%; display:flex; align-items:center; justify-content:center; gap:0.5rem; background:#f8fafc; border:1px solid var(--border-dark); padding:0.4rem 0.6rem; font-size:0.8rem; font-weight:700; color:var(--text-main);">
-          <span>Status:</span>
-          <span class="status-badge status-${issue.status.toLowerCase()}">${issue.status.replace('_', ' ')}</span>
+        <div class="status-summary-bar">
+          <span>Current Status</span>
+          <span class="status-badge status-${app.escapeHtml(issue.status.toLowerCase())}">${app.escapeHtml(issue.status.replace(/_/g, ' '))}</span>
         </div>
       `;
     }
@@ -274,7 +294,7 @@ const maintenanceDashboard = {
       const data = await res.json();
 
       if (data.success) {
-        app.showToast(`Task updated to ${newStatus}`, 'success');
+        app.showToast(`Task updated to ${newStatus.replace(/_/g, ' ')}`, 'success');
         this.loadIssues();
       } else {
         app.showToast(data.error || 'Failed to update status', 'error');
