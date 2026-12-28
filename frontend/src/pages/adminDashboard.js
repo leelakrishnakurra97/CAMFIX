@@ -4,7 +4,6 @@
  */
 
 const adminDashboard = {
-  charts: {},
   activeTab: 'qr-manager',
 
   async render(container) {

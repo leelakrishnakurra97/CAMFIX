@@ -1,6 +1,6 @@
 /**
- * CAMFIX Client Auth Manager
- * Manages JWT tokens, user profiles, and form authentication flows
+ * CAMFIX Client Auth Service
+ * Manages JWT token, user session, and login/registration flows.
  */
 
 const auth = {
@@ -19,7 +19,7 @@ const auth = {
     localStorage.setItem('camfix_token', token);
     localStorage.setItem('camfix_user', JSON.stringify(user));
     app.updateUserUI();
-    app.fetchNotifications();
+    notifications.fetch();
     app.checkEmergencyAlerts();
   },
 
@@ -69,23 +69,22 @@ const auth = {
     }
 
     try {
-      const res = await fetch('/api/auth/login', {
+      const { data } = await api.request('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: { email, password },
+        authRequired: false
       });
-      const data = await res.json();
 
       if (data.success) {
         this.setSession(data.token, data.user);
         document.getElementById('loginPassword').value = '';
-        app.closeModal('authModal');
-        app.showToast(`Welcome back, ${data.user.name}`, 'success');
+        modal.close('authModal');
+        dom.showToast(`Welcome back, ${data.user.name}`, 'success');
         app.navigate('dashboard');
       } else {
         this.showFormError('loginError', data.error || 'Login failed.');
       }
-    } catch (err) {
+    } catch {
       this.showFormError('loginError', 'Network error during login. Please try again.');
     } finally {
       if (submitBtn) {
@@ -109,24 +108,22 @@ const auth = {
     }
 
     try {
-      // Public registration always creates a STUDENT account on the server
-      const res = await fetch('/api/auth/register', {
+      const { data } = await api.request('/api/auth/register', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password })
+        body: { name, email, password },
+        authRequired: false
       });
-      const data = await res.json();
 
       if (data.success) {
         this.setSession(data.token, data.user);
         document.getElementById('regPassword').value = '';
-        app.closeModal('authModal');
-        app.showToast('Student account created successfully', 'success');
+        modal.close('authModal');
+        dom.showToast('Student account created successfully', 'success');
         app.navigate('dashboard');
       } else {
         this.showFormError('registerError', data.error || 'Registration failed.');
       }
-    } catch (err) {
+    } catch {
       this.showFormError('registerError', 'Network error during registration. Please try again.');
     } finally {
       if (submitBtn) {
@@ -139,10 +136,7 @@ const auth = {
   async fetchUser() {
     if (!this.token) return;
     try {
-      const res = await fetch('/api/auth/me', {
-        headers: { 'Authorization': `Bearer ${this.token}` }
-      });
-      const data = await res.json();
+      const { data } = await api.request('/api/auth/me');
       if (data.success) {
         this.user = data.user;
         localStorage.setItem('camfix_user', JSON.stringify(data.user));

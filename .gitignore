@@ -12,10 +12,9 @@ backend/database/*.sqlite-*
 *.db
 *.db-*
 
-# User uploads and generated QR codes
-public/uploads/*
-!public/uploads/sample_*
-public/uploads/qrcodes/
+# User uploads and generated QR codes (never commit uploaded files)
+backend/uploads/
+public/uploads/
 
 # Scratch and local-only scripts
 scratch/
