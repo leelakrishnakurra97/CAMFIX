@@ -22,7 +22,8 @@ All endpoints return JSON (`{ success: boolean, ... }`). Protected routes expect
 | `POST` | `/api/buildings/floors/:floorId/rooms` | `ADMIN` | Create room under floor. |
 | `GET` | `/api/assets` | Any | List campus assets with location details. |
 | `GET` | `/api/assets/qr/:qrCode` | Any | Resolve QR code or Asset ID to building/floor/room/asset context. |
-| `POST` | `/api/assets` | `ADMIN` | Create asset and generate QR PNG. |
+| `GET` | `/api/assets/:assetId/qr.png` | Any | Generate and return the asset QR code PNG dynamically (survives restarts without disk storage). |
+| `POST` | `/api/assets` | `ADMIN` | Create asset (returns dynamic `qr_image_url`). |
 | `PATCH` | `/api/assets/:id/status` | `ADMIN` | Enable or disable asset (`{ is_active: boolean }`). |
 | `POST` | `/api/issues` | Any | Submit issue (JSON or `multipart/form-data` with optional `image`, JPEG/PNG/WEBP, max 5 MB). Runs priority, duplicate, auto-assignment, and SLA engines. |
 | `GET` | `/api/issues` | Any | List issues with filters (`status`, `priority`, `category`, `building_id`, `team_id`, `sla`, `search`). `STUDENT` is always scoped to own issues. |
