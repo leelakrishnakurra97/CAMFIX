@@ -8,7 +8,7 @@ This document explains the key design decisions, trade-offs, and rule-based logi
 - **Why:** Keeps the codebase small, fast to run, and easy to inspect without bundler overhead.
 - **Trade-off:** Less component structure than React/TypeScript, and inline event handlers (`onclick`) weaken CSP slightly because `'unsafe-inline'` is needed for `script-src-attr`.
 
-### Dual-database adapter (`backend/config/db.js`: PostgreSQL + SQLite)
+### Dual-database adapter (`backend/src/config/db.js`: PostgreSQL + SQLite)
 - **Why:** PostgreSQL is used in production, Docker, and CI; SQLite lets developers run and test the app locally with zero database setup.
 - **Trade-off:** Maintaining SQL portability across two engines requires discipline. We solved known differences explicitly:
   - Converting `$1, $2` placeholders and `NOW()`/`BOOLEAN` tokens **only outside single-quoted strings**.
@@ -37,18 +37,18 @@ This document explains the key design decisions, trade-offs, and rule-based logi
 
 CAMFIX intentionally uses deterministic, explainable rules instead of an opaque ML model so campus staff can see **why** a ticket got its priority, team, and deadline.
 
-### Priority Engine (`backend/utils/priorityEngine.js`)
+### Priority Engine (`backend/src/utils/priorityEngine.js`)
 1. Scan the description for safety hazard keywords (`wire`, `spark`, `fire`, `smoke`, `electric shock`, `hazard`, `leak`, `flood`, `elevator`, `trap`, `blocked exit`, `emergency`, `gas`, `glass`, `collapse`, `exposed`, `short circuit`, `danger`).
 2. If any keyword matches, or severity is `Critical`, or category is `Safety`, assign **`CRITICAL`** and record the matched keyword(s) in `priority_reason`.
 3. Otherwise map `High` -> `HIGH`, `Medium` -> `MEDIUM`, and `Low` -> `LOW` with a clear reason noting the category impact.
 
-### Auto-Assignment & SLA Engine (`backend/utils/assignmentEngine.js`)
+### Auto-Assignment & SLA Engine (`backend/src/utils/assignmentEngine.js`)
 1. Look for a maintenance team whose specialty exactly matches the issue category.
 2. If no exact match exists, fall back to keyword groups (`electric`/`light` -> Electrical, `plumb`/`water`/`washroom` -> Plumbing, `hvac`/`ac`/`fan` -> HVAC, `projector`/`it`/`network`/`av` -> IT, everything else -> Facilities).
 3. Look up `(category, severity)` in `sla_rules` to get `resolution_hours`. If no rule exists, use defaults: `CRITICAL` 1h, `HIGH` 4h, `MEDIUM` 12h, `LOW` 48h.
 4. Save `sla_deadline = now + resolution_hours`. When issues are fetched, SLA status is computed dynamically: `BREACHED` (past deadline), `APPROACHING DEADLINE` (under 2 hours left), or `ON TRACK`.
 
-### Duplicate Detector (`backend/utils/duplicateDetector.js`)
+### Duplicate Detector (`backend/src/utils/duplicateDetector.js`)
 1. If an `asset_id` is attached, check for any non-`CLOSED`, non-duplicate issue on that same asset.
 2. Otherwise, check for any non-`CLOSED`, non-duplicate issue in the same `room_id` and `category` created within the last **24 hours**.
 3. If a match is found, the new report is still saved (so the reporter gets tracking and confirmation), marked `is_duplicate = true`, linked via `parent_issue_id`, and kept out of duplicate auto-assignment.

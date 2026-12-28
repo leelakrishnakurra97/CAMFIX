@@ -1,203 +1,115 @@
 # CAMFIX
 
-CAMFIX is a campus infrastructure maintenance and issue resolution web application built with Node.js, Express 5, vanilla HTML/CSS/JavaScript, and PostgreSQL (with SQLite fallback for local development).
-
-> **Demo notice:** When running with `DEMO_MODE=true`, the UI displays a banner warning users: **Do not enter real information.**
-
-## Problem
-
-Campus facilities (projectors, electrical panels, HVAC units, plumbing, washrooms) break regularly, and reporting them via scattered emails or messages leads to:
-
-- Missing location details (building, floor, room, asset).
-- Duplicate reports for the same broken asset.
-- Safety hazards sitting in the same queue as cosmetic issues.
-- No auditable proof that a repair was actually completed and verified.
-
-CAMFIX solves this with a single reporting, triage, dispatch, and verification workflow.
-
-## Key Features
-
-- **Role-based portals (`STUDENT`, `MAINTENANCE`, `ADMIN`)**:
-  - Public signup always creates a `STUDENT` account.
-  - `MAINTENANCE` and `ADMIN` accounts can only be created by an authenticated `ADMIN` (`POST /api/users`) or the seed script.
-  - Strict ownership enforcement: students can only read and verify their own issues.
-- **Asset QR lookup**: Scan a QR code (camera via `html5-qrcode`) or choose an asset to pre-fill building, floor, room, and category.
-- **Rule-based priority engine**: Automatically escalates safety keywords (e.g., `wire`, `spark`, `fire`, `gas`, `leak`, `exposed`) and `Safety` category to `CRITICAL`, with a plain-English reason stored on the issue.
-- **Automatic team routing & SLA deadlines**: Maps categories to maintenance teams (`Electrical`, `Plumbing`, `HVAC`, `IT`, `Facilities`) and computes SLA target timestamps from the `sla_rules` table.
-- **Duplicate detection**: Links new reports to an existing active issue for the same asset, or the same room + category reported within the last 24 hours.
-- **Resolution proof & verification loop**: Technicians mark work resolved with an optional uploaded image (JPEG/PNG/WEBP, magic-byte checked, max 5 MB) or an `https://` proof link. Issues move to `AWAITING_VERIFICATION` until the reporting student confirms (`CLOSED`) or rejects with a reason (`REOPENED`).
-- **Campus distribution map**: Shows building/floor/room active issue counts. Students see aggregate counts and only their own issue details.
-- **Security hardening**: Startup `JWT_SECRET` strength check, `HS256` pinning, `helmet` security headers & CSP, restricted CORS (`ALLOWED_ORIGINS`), auth rate limiting, body size limits, magic-byte image validation, centralized input validation, and normalized error handling.
+Campus maintenance issue reporting, rule-based triage, dispatch tracking, and verified repair resolution.
 
 ## Screenshots
 
-> Add real screenshots after deploying or running locally.
+No real screenshots have been captured yet. Add screenshots to `docs/screenshots/` once captured from a running instance:
 
-- `docs/screenshots/home.png` — Landing page (placeholder)
-- `docs/screenshots/student-dashboard.png` — Student portal and issue reporting modal (placeholder)
-- `docs/screenshots/control-desk.png` — Maintenance dispatch queue and SLA filters (placeholder)
-- `docs/screenshots/issue-detail.png` — Issue detail modal, proof cards, and audit timeline (placeholder)
-- `docs/screenshots/campus-map.png` — Campus infrastructure distribution map (placeholder)
+- `docs/screenshots/home.png` - Landing page (placeholder)
+- `docs/screenshots/student-dashboard.png` - Student portal and report modal (placeholder)
+- `docs/screenshots/control-desk.png` - Maintenance control desk and SLA filters (placeholder)
+- `docs/screenshots/issue-detail.png` - Issue details, proof comparison, and audit trail (placeholder)
+- `docs/screenshots/campus-map.png` - Campus distribution map (placeholder)
+
+## Problem
+
+Campus infrastructure issues (projectors, electrical panels, plumbing leaks, HVAC, washrooms) are often reported through scattered emails or chat messages, causing missing room details, duplicate tickets, slow escalation of safety hazards, and no proof that repairs were actually completed.
+
+## Features
+
+- **Role-based access (`STUDENT`, `MAINTENANCE`, `ADMIN`)**: Public signup always creates `STUDENT`. Only an authenticated `ADMIN` (`POST /api/users`) or seed script can create staff/admin accounts. Strict ownership checks ensure students only access and verify their own issues.
+- **Asset QR lookup**: Scan QR codes via browser camera (`html5-qrcode`) or select/type an Asset ID to pre-fill building, floor, room, and category.
+- **Explainable priority engine**: Safety keywords and `Safety` category escalate immediately to `CRITICAL` with a stored `priority_reason`.
+- **Auto-assignment & SLA tracking**: Routes categories to specialty teams and computes SLA deadlines from `sla_rules`.
+- **Duplicate detection**: Links repeat reports for the same active asset or same room + category within 24 hours.
+- **Verified resolution loop**: Technicians upload JPEG/PNG/WEBP proof (magic-byte validated, max 5 MB) or attach an `https://` link; issues enter `AWAITING_VERIFICATION` until the student confirms (`CLOSED`) or reopens with a reason (`REOPENED`).
+- **Campus distribution map**: Shows building/floor/room active counts while hiding other students' issue details from `STUDENT` users.
+- **Hardened security**: Startup `JWT_SECRET` strength check, `HS256` pinning, `helmet` CSP/headers, restricted CORS, rate limiting, `1mb` body limit, centralized input validation, and normalized errors.
+- **Demo mode safeguard**: Demo accounts seed only when `DEMO_MODE=true`; demo `ADMIN` requires a private `DEMO_ADMIN_PASSWORD`; the UI displays `Demo environment - Do not enter real information.`
+
+## Tech Stack
+
+- **Backend**: Node.js 22 (20+ supported), Express 5, `bcryptjs`, `jsonwebtoken`, `helmet`, `cors`, `express-rate-limit`, `multer`, `qrcode`, `dotenv`
+- **Database**: PostgreSQL 16+ (production, Docker, CI) with SQLite (`sqlite`, `sqlite3`) fallback for local development
+- **Frontend**: Vanilla HTML, CSS, JavaScript SPA (no build step), `html5-qrcode`
+- **Testing & CI**: Node built-in test runner (`node --test`), Docker / Docker Compose, GitHub Actions
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  Browser["Browser SPA (HTML/CSS/JS)"] -->|"HTTPS / Bearer JWT"| Express["Express 5 API (server.js)"]
-  Express --> Security["Helmet + CORS + Rate Limit"]
-  Security --> Routes["Routes: auth, users, buildings, assets, issues, assignments, sla, notifications, analytics"]
-  Routes --> Engines["Rule Engines: priorityEngine, assignmentEngine, duplicateDetector"]
-  Routes --> Uploads["Multer + Magic-Byte Check (/uploads)"]
-  Routes --> DB["DB Adapter (backend/config/db.js)"]
-  DB --> PG["PostgreSQL 16+ (Production / CI)"]
-  DB --> SQLite["SQLite (Local Dev Fallback)"]
+  Browser["Browser SPA (frontend/)"] -->|"Bearer JWT"| App["Express 5 (backend/src/app.js)"]
+  App --> Security["Helmet + CORS + Rate Limit"]
+  Security --> Routes["Routes -> Controllers"]
+  Routes --> Services["Services & Rule Engines"]
+  Services --> DB["db.js (PostgreSQL / SQLite)"]
+  Routes --> Uploads["backend/uploads (JPEG/PNG/WEBP, nosniff)"]
 ```
 
-## Database Design
+See [`docs/architecture.md`](docs/architecture.md) for the folder layout, ER diagram, and rule engine details, [`docs/api.md`](docs/api.md) for endpoints, and [`INTERVIEW.md`](INTERVIEW.md) for design decisions and Q&A.
 
-Schema is defined in [`backend/database/schema.sql`](backend/database/schema.sql) with 13 normalized tables, foreign keys, unique constraints, and indexes:
+## Setup
 
-```mermaid
-erDiagram
-  roles ||--o{ users : defines
-  maintenance_teams ||--o{ users : groups
-  buildings ||--o{ floors : contains
-  floors ||--o{ rooms : contains
-  rooms ||--o{ assets : houses
-  users ||--o{ issues : reports
-  assets ||--o{ issues : relates_to
-  buildings ||--o{ issues : located_in
-  floors ||--o{ issues : located_on
-  rooms ||--o{ issues : located_at
-  issues ||--o{ issues : duplicates
-  issues ||--o| assignments : assigned_via
-  maintenance_teams ||--o{ assignments : handles
-  issues ||--o{ issue_images : stores
-  issues ||--o{ issue_history : audits
-  users ||--o{ notifications : receives
-  issues ||--o{ notifications : triggers
-  sla_rules {
-    string category
-    string severity
-    number resolution_hours
-    number warning_hours
-  }
-```
+### Local Development
 
-| Table | Purpose |
-| --- | --- |
-| `roles` | Reference table (`STUDENT`, `MAINTENANCE`, `ADMIN`). |
-| `maintenance_teams` | Specialty teams used by auto-assignment. |
-| `users` | Accounts with bcrypt password hashes and role checks. |
-| `buildings`, `floors`, `rooms` | Campus location hierarchy with unique `(building_id, floor_number)` and `(floor_id, room_number)`. |
-| `assets` | Tracked campus equipment with unique `asset_id` and `qr_code_data`. |
-| `issues` | Core ticket table with priority explanation, SLA deadline, `resolved_at`, duplicate link, and reopen count. |
-| `issue_images` | Optional image record table. |
-| `assignments` | One active team/technician assignment per issue (`UNIQUE(issue_id)`). |
-| `issue_history` | Append-only audit log of status changes and actors. |
-| `notifications` | Per-user alerts with read status. |
-| `sla_rules` | Configurable target and warning hours per `(category, severity)`. |
+1. Install dependencies:
 
-## Local Setup
+   ```bash
+   npm install
+   ```
 
-### Requirements
+2. Create `.env` from `.env.example` and generate a strong `JWT_SECRET` (minimum 32 chars; startup fails if missing, short, or placeholder):
 
-- Node.js 22 LTS (Node 20+ supported)
-- npm
-- Optional: PostgreSQL 16+ or Docker
+   ```bash
+   cp .env.example .env
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
 
-### 1. Install dependencies
+3. Optional: to seed demo accounts locally, set `DEMO_MODE=true`, `DEMO_USER_PASSWORD` (min 8 chars), and `DEMO_ADMIN_PASSWORD` (min 8 chars; never use a public password for admin).
+
+4. Start the server:
+
+   ```bash
+   npm start
+   ```
+
+   Open `http://localhost:3000`. Leave `DATABASE_URL` and `PGPASSWORD` blank for local SQLite, or configure PostgreSQL to use Postgres directly.
+
+### Docker Compose (App + PostgreSQL)
+
+1. Copy `.env.example` to `.env` and set `JWT_SECRET`, `PGPASSWORD`, and `ALLOWED_ORIGINS` (keep `DEMO_MODE=false` for real deployments).
+2. Build and run:
+
+   ```bash
+   docker compose up -d --build
+   curl http://localhost:3000/api/health
+   ```
+
+## Tests
 
 ```bash
-npm install
+npm run check   # JS syntax check across backend/src, backend/database, backend/tests, frontend/src
+npm test        # Unit & integration tests (Node built-in test runner)
 ```
 
-### 2. Configure `.env`
-
-Copy `.env.example` to `.env` and generate a strong `JWT_SECRET` (minimum 32 characters; startup fails if missing, short, or placeholder):
-
-```bash
-cp .env.example .env
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
-
-Set `JWT_SECRET` in `.env`. To seed demo accounts locally, explicitly set:
-
-```env
-DEMO_MODE=true
-DEMO_USER_PASSWORD=your-non-admin-demo-password
-DEMO_ADMIN_PASSWORD=your-private-admin-password
-```
-
-Never use a public or hardcoded password for `DEMO_ADMIN_PASSWORD`.
-
-### 3. Run the server
-
-```bash
-npm start
-```
-
-Open `http://localhost:3000`.
-
-- With `DATABASE_URL` / `PGPASSWORD` left empty, local development uses SQLite at `backend/database/camfix.sqlite`.
-- With `DATABASE_URL` or `PG*` configured (or `NODE_ENV=production` / `REQUIRE_POSTGRES=true`), PostgreSQL is used and required.
-
-## Running Tests & Checks
-
-```bash
-npm run check   # JS syntax check across server, backend, and public/js
-npm test        # Unit + integration tests (Node built-in test runner)
-```
-
-To run integration tests against a real PostgreSQL instance:
+To run integration tests against PostgreSQL:
 
 ```bash
 TEST_DATABASE_URL=postgres://camfix:password@127.0.0.1:5432/camfix_test npm test
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs syntax checks, SQLite tests, PostgreSQL 16 service-container tests, and a Docker image build on every push and PR.
+GitHub Actions (`.github/workflows/ci.yml`) runs syntax checks, SQLite tests, PostgreSQL 16 integration tests, and a Docker image build.
 
-## Deployment Instructions
+## Limitations
 
-### Option A: Docker Compose (App + PostgreSQL)
-
-1. Copy `.env.example` to `.env` and set strong values for `JWT_SECRET`, `PGPASSWORD`, and `ALLOWED_ORIGINS` (leave `DEMO_MODE=false` for real deployments).
-2. Start services:
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-3. Verify health:
-
-   ```bash
-   curl http://localhost:3000/api/health
-   ```
-
-4. Create your first real admin account via a one-off seed or database command using a private password (never commit credentials).
-
-### Option B: Managed Node + PostgreSQL Host (e.g., Render, Railway, Fly.io)
-
-1. Provision a managed PostgreSQL database and copy its `DATABASE_URL`.
-2. Configure environment variables on the host:
-   - `NODE_ENV=production`
-   - `REQUIRE_POSTGRES=true`
-   - `TRUST_PROXY=true` (when behind a reverse proxy/load balancer)
-   - `JWT_SECRET=<random 64-hex string>`
-   - `DATABASE_URL=<postgres connection string>`
-   - `ALLOWED_ORIGINS=https://your-domain.example.com`
-   - `DEMO_MODE=false`
-3. Start command: `npm start`.
-4. Health check path: `/api/health`.
-5. Attach persistent storage for `/app/public/uploads` (or replace local disk uploads with object storage such as S3/GCS/Cloudinary before scaling to multiple instances).
-
-## Known Limitations
-
-- **Local disk uploads**: Uploaded images and generated QR PNGs are stored under `public/uploads/`. In multi-instance or ephemeral container environments, move uploads to object storage.
-- **In-memory rate limiting**: `express-rate-limit` uses default memory storage, which resets on restart and is not shared across multiple Node processes. Use a Redis store for horizontal scaling.
-- **Inline handlers in SPA**: The frontend currently uses inline `onclick` attributes and `style` attributes, so the Content Security Policy includes `'unsafe-inline'` for `script-src-attr` and `style-src`. Moving to `addEventListener` and external CSS classes would allow tightening CSP further.
-- **Single-process JWT auth**: Tokens are stateless (`HS256`, 24h expiry by default). There is no server-side refresh token or revocation list yet.
-- **Static SLA rules / no background cron**: SLA breach alerts are calculated dynamically on API requests rather than pushed by a background worker.
-- **Browser camera QR scanning**: Requires HTTPS (or `localhost`) and user camera permission; manual Asset ID entry and asset list selection work as fallbacks.
-- **Admin UI coverage**: Creating new `MAINTENANCE`/`ADMIN` users (`POST /api/users`) and manual reassignment (`POST /api/assignments`) are available via the API; the web UI focuses on asset/QR management, SLA rules viewing, and team roster viewing.
-- **No automated end-to-end browser tests**: Automated tests cover unit logic and full API/RBAC/upload integration flows; Playwright/Cypress UI tests are not yet added.
+- **No live deployment or real screenshots yet**: The app is configured for Docker and managed Node + PostgreSQL hosts, but no public URL is deployed and screenshots in `docs/screenshots/` are placeholders.
+- **Local disk uploads**: Uploaded images and generated QR PNGs are written to `backend/uploads/`; use object storage (S3/GCS) before scaling horizontally.
+- **In-memory rate limiting**: `express-rate-limit` resets on restart and is not shared across multiple instances; use Redis for multi-instance deployments.
+- **CSP inline handlers**: Inline `onclick` attributes and styles remain in the vanilla SPA, so CSP permits `'unsafe-inline'` for `script-src-attr` and `style-src`.
+- **Stateless JWT auth**: No refresh tokens or revocation list yet (`HS256`, default 24h expiry).
+- **Dynamic SLA checks only**: Breaches are calculated on API requests rather than pushed by a background cron worker.
+- **Unused optional table**: `issue_images` exists in `schema.sql` for future multi-photo support; single before/after image columns on `issues` are currently used.
+- **Admin UI coverage**: Creating staff/admin users (`POST /api/users`) and manual assignment (`POST /api/assignments`) are exposed via API only.
+- **No browser E2E tests**: Automated coverage currently focuses on unit and full API integration tests.
+- **Known dependency audit notice**: `npm install` reported existing/transitive vulnerabilities (`7 vulnerabilities: 2 moderate, 4 high, 1 critical`); review before upgrading major versions.

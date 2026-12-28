@@ -37,7 +37,7 @@ services:
       DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
     volumes:
-      - uploads:/app/public/uploads
+      - uploads:/app/backend/uploads
 
 volumes:
   pgdata:
