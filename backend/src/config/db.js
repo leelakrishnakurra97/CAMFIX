@@ -191,6 +191,5 @@ module.exports = {
   query,
   exec,
   closeDb,
-  isSQLite: () => useSQLite,
-  adaptSqlForSqlite
+  isSQLite: () => useSQLite
 };

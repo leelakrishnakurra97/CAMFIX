@@ -1,6 +1,6 @@
 const fs = require('fs');
 const db = require('../config/db');
-const { createIssue, decorateSla } = require('../services/issueService');
+const { createIssue, decorateSla, validateTeamAndTechnician } = require('../services/issueService');
 const {
   ALLOWED_CATEGORIES,
   ALLOWED_SEVERITIES,
@@ -227,24 +227,7 @@ async function updateStatus(req, res, next) {
       setResolvedAt = true;
     }
 
-    if (teamId !== null) {
-      const teamCheck = await db.query('SELECT id FROM maintenance_teams WHERE id = $1', [teamId]);
-      if (teamCheck.rows.length === 0) {
-        cleanupFile(req.file);
-        return res.status(400).json({ success: false, error: 'Referenced maintenance team does not exist.' });
-      }
-    }
-
-    if (technicianId !== null) {
-      const techCheck = await db.query(
-        `SELECT id FROM users WHERE id = $1 AND role IN ('MAINTENANCE', 'ADMIN')`,
-        [technicianId]
-      );
-      if (techCheck.rows.length === 0) {
-        cleanupFile(req.file);
-        return res.status(400).json({ success: false, error: 'Referenced technician does not exist or is not staff.' });
-      }
-    }
+    await validateTeamAndTechnician(teamId, technicianId);
 
     if (setResolvedAt) {
       await db.query(

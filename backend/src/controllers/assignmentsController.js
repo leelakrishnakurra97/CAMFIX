@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const { parsePositiveInt, parseOptionalPositiveInt } = require('../middleware/validate');
+const { validateTeamAndTechnician } = require('../services/issueService');
 
 async function listAssignments(req, res, next) {
   try {
@@ -34,22 +35,7 @@ async function createOrUpdateAssignment(req, res, next) {
       return res.status(404).json({ success: false, error: 'Issue not found.' });
     }
 
-    if (teamId !== null) {
-      const teamCheck = await db.query('SELECT id FROM maintenance_teams WHERE id = $1', [teamId]);
-      if (teamCheck.rows.length === 0) {
-        return res.status(400).json({ success: false, error: 'Referenced maintenance team does not exist.' });
-      }
-    }
-
-    if (technicianId !== null) {
-      const techCheck = await db.query(
-        `SELECT id FROM users WHERE id = $1 AND role IN ('MAINTENANCE', 'ADMIN')`,
-        [technicianId]
-      );
-      if (techCheck.rows.length === 0) {
-        return res.status(400).json({ success: false, error: 'Referenced technician does not exist or is not staff.' });
-      }
-    }
+    await validateTeamAndTechnician(teamId, technicianId);
 
     const previousStatus = issueRes.rows[0].status;
     const existing = await db.query('SELECT id FROM assignments WHERE issue_id = $1', [issueId]);

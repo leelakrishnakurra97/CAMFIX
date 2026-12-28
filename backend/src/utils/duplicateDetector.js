@@ -93,6 +93,5 @@ async function checkForDuplicates(assetId, roomId, category) {
 }
 
 module.exports = {
-  checkForDuplicates,
-  DUPLICATE_WINDOW_HOURS
+  checkForDuplicates
 };

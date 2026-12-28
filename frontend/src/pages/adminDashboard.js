@@ -60,10 +60,7 @@ const adminDashboard = {
     `;
 
     try {
-      const res = await fetch('/api/assets', {
-        headers: { 'Authorization': `Bearer ${auth.token}` }
-      });
-      const data = await res.json();
+      const { data } = await api.request('/api/assets');
       const grid = document.getElementById('adminAssetGrid');
       if (!grid) return;
 
@@ -107,12 +104,10 @@ const adminDashboard = {
 
   async toggleAssetStatus(id, isActive) {
     try {
-      const res = await fetch(`/api/assets/${id}/status`, {
+      const { data } = await api.request(`/api/assets/${id}/status`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${auth.token}` },
-        body: JSON.stringify({ is_active: isActive })
+        body: { is_active: isActive }
       });
-      const data = await res.json();
       if (data.success) {
         app.showToast(data.message, 'success');
         this.renderQrManager(document.getElementById('adminTabContent'));
@@ -145,10 +140,7 @@ const adminDashboard = {
     if (roomSelect) {
       roomSelect.innerHTML = '<option value="">Loading rooms...</option>';
       try {
-        const res = await fetch('/api/buildings', {
-          headers: { 'Authorization': `Bearer ${auth.token}` }
-        });
-        const data = await res.json();
+        const { data } = await api.request('/api/buildings');
         if (data.success && data.buildings) {
           const options = [];
           data.buildings.forEach((b) => {
@@ -195,12 +187,10 @@ const adminDashboard = {
       submitBtn.textContent = 'Creating...';
     }
     try {
-      const res = await fetch('/api/assets', {
+      const { data } = await api.request('/api/assets', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${auth.token}` },
-        body: JSON.stringify({ asset_id, name, category, room_id })
+        body: { asset_id, name, category, room_id }
       });
-      const data = await res.json();
       if (data.success) {
         app.closeModal('createAssetModal');
         app.showToast(`Asset ${asset_id} created with QR code`, 'success');
@@ -231,10 +221,7 @@ const adminDashboard = {
     `;
 
     try {
-      const res = await fetch('/api/sla/rules', {
-        headers: { 'Authorization': `Bearer ${auth.token}` }
-      });
-      const data = await res.json();
+      const { data } = await api.request('/api/sla/rules');
       const table = document.getElementById('slaRulesTable');
       if (!table) return;
 
@@ -291,10 +278,7 @@ const adminDashboard = {
     `;
 
     try {
-      const res = await fetch('/api/users', {
-        headers: { 'Authorization': `Bearer ${auth.token}` }
-      });
-      const data = await res.json();
+      const { data } = await api.request('/api/users');
       const table = document.getElementById('usersTable');
       if (!table) return;
 

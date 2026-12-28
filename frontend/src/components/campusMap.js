@@ -40,10 +40,7 @@ const campusMap = {
     grid.innerHTML = '<div class="state-box loading"><p>Loading campus map...</p></div>';
 
     try {
-      const res = await fetch('/api/analytics/campus-map', {
-        headers: { 'Authorization': `Bearer ${auth.token}` }
-      });
-      const data = await res.json();
+      const { data } = await api.request('/api/analytics/campus-map');
 
       if (data.success) {
         this.renderMapGrid(data.campusMap);

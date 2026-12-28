@@ -107,7 +107,7 @@ async function createIssue({
   if (additionalNotes) fullDescription += `\nNotes: ${additionalNotes}`;
 
   const { priority, reason: priorityReason } = calculatePriority(category, severity, fullDescription);
-  const duplicateCheck = await checkForDuplicates(assetId, finalRoomId, category, fullDescription);
+  const duplicateCheck = await checkForDuplicates(assetId, finalRoomId, category);
   const assignedTeam = await autoAssignTeam(category);
   const slaDeadline = await calculateSlaDeadline(category, severity);
   const initialStatus = duplicateCheck.isDuplicate ? 'VERIFIED' : 'REPORTED';
@@ -206,8 +206,27 @@ async function createIssue({
   };
 }
 
+async function validateTeamAndTechnician(teamId, technicianId) {
+  if (teamId !== null) {
+    const teamCheck = await db.query('SELECT id FROM maintenance_teams WHERE id = $1', [teamId]);
+    if (teamCheck.rows.length === 0) {
+      throw new AppError('Referenced maintenance team does not exist.', 400);
+    }
+  }
+
+  if (technicianId !== null) {
+    const techCheck = await db.query(
+      `SELECT id FROM users WHERE id = $1 AND role IN ('MAINTENANCE', 'ADMIN')`,
+      [technicianId]
+    );
+    if (techCheck.rows.length === 0) {
+      throw new AppError('Referenced technician does not exist or is not staff.', 400);
+    }
+  }
+}
+
 module.exports = {
   decorateSla,
-  generateIssueCode,
-  createIssue
+  createIssue,
+  validateTeamAndTechnician
 };

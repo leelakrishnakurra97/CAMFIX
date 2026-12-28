@@ -144,8 +144,8 @@ const auth = {
       } else {
         this.clearSession();
       }
-    } catch (err) {
-      console.error('Failed to fetch user:', err);
+    } catch {
+      // Non-fatal: keep session intact on transient network failure
     }
   }
 };

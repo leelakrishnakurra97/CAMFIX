@@ -1,6 +1,5 @@
 /**
- * CAMFIX Smart Priority Engine
- * Explainable priority calculation based on category, severity, safety hazards, location context, and time.
+ * Deterministic priority calculation from category, severity, and safety hazard keywords.
  */
 
 const SAFETY_KEYWORDS = [
@@ -9,7 +8,7 @@ const SAFETY_KEYWORDS = [
   'collapse', 'exposed', 'short circuit', 'danger'
 ];
 
-function calculatePriority(category, severity, description = '', roomNumber = '') {
+function calculatePriority(category, severity, description = '') {
   const descLower = (description || '').toLowerCase();
   const catLower = (category || '').toLowerCase();
   const sevUpper = (severity || 'MEDIUM').toUpperCase();
@@ -17,7 +16,6 @@ function calculatePriority(category, severity, description = '', roomNumber = ''
   let priority = 'MEDIUM';
   let reason = '';
 
-  // 1. Check Safety Hazards (Automatic CRITICAL Priority)
   const matchedSafety = SAFETY_KEYWORDS.filter(kw => descLower.includes(kw));
 
   if (matchedSafety.length > 0 || sevUpper === 'CRITICAL' || catLower === 'safety') {
@@ -27,7 +25,6 @@ function calculatePriority(category, severity, description = '', roomNumber = ''
     return { priority, reason };
   }
 
-  // 2. High Severity Rules
   if (sevUpper === 'HIGH') {
     if (catLower === 'electrical' || catLower === 'plumbing' || catLower === 'hvac' || catLower === 'washroom') {
       priority = 'HIGH';
@@ -42,7 +39,6 @@ function calculatePriority(category, severity, description = '', roomNumber = ''
     return { priority, reason };
   }
 
-  // 3. Medium Severity Rules
   if (sevUpper === 'MEDIUM') {
     if (catLower === 'electrical' || catLower === 'plumbing' || catLower === 'washroom') {
       priority = 'MEDIUM';
@@ -54,7 +50,6 @@ function calculatePriority(category, severity, description = '', roomNumber = ''
     return { priority, reason };
   }
 
-  // 4. Low Severity Rules
   priority = 'LOW';
   reason = `LOW priority assigned: Non-urgent cosmetic or routine maintenance request.`;
   return { priority, reason };

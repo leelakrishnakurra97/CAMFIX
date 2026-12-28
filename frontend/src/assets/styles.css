@@ -883,10 +883,8 @@ button.notif-item {
 .stat-card.open-card { border-top-color: var(--accent-amber); }
 .stat-card.critical-card { border-top-color: var(--accent-crimson); }
 .stat-card.verify-card { border-top-color: var(--accent-purple); }
-.stat-card.resolved-card,
 .stat-card.closed-card { border-top-color: var(--accent-emerald); }
 .stat-card.breached-card { border-top-color: var(--accent-crimson); }
-.stat-card.sla-card { border-top-color: var(--primary); }
 
 .stat-info {
   display: flex;
@@ -916,7 +914,6 @@ button.notif-item {
   color: var(--accent-purple);
 }
 
-.stat-card.resolved-card .stat-value,
 .stat-card.closed-card .stat-value {
   color: var(--accent-emerald);
 }
@@ -1587,8 +1584,7 @@ button.notif-item {
 }
 
 /* Sub-Navigation Tabs */
-.auth-tabs,
-.dashboard-tabs {
+.auth-tabs {
   display: flex;
   align-items: flex-end;
   gap: 1.5rem;
@@ -1598,13 +1594,11 @@ button.notif-item {
   scrollbar-width: none;
 }
 
-.auth-tabs::-webkit-scrollbar,
-.dashboard-tabs::-webkit-scrollbar {
+.auth-tabs::-webkit-scrollbar {
   display: none;
 }
 
-.auth-tab,
-.dashboard-tab {
+.auth-tab {
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
@@ -1619,21 +1613,18 @@ button.notif-item {
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 
-.auth-tab:hover,
-.dashboard-tab:hover {
+.auth-tab:hover {
   color: var(--text-main);
   border-bottom-color: var(--border-strong);
 }
 
-.auth-tab.active,
-.dashboard-tab.active {
+.auth-tab.active {
   color: var(--primary);
   border-bottom-color: var(--primary);
   font-weight: 700;
 }
 
-.auth-tab:focus-visible,
-.dashboard-tab:focus-visible {
+.auth-tab:focus-visible {
   outline: none;
   color: var(--primary);
 }

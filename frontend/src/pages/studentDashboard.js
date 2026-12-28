@@ -59,16 +59,13 @@ const studentDashboard = {
   async loadBuildings() {
     if (!auth.token) return;
     try {
-      const res = await fetch('/api/buildings', {
-        headers: { 'Authorization': `Bearer ${auth.token}` }
-      });
-      const data = await res.json();
+      const { data } = await api.request('/api/buildings');
       if (data.success) {
         this.buildingsData = data.buildings;
         this.populateBuildingDropdown();
       }
-    } catch (err) {
-      console.error('Failed to load buildings:', err);
+    } catch {
+      // Handled when user opens report modal and retries
     }
   },
 
@@ -237,12 +234,7 @@ const studentDashboard = {
     }
 
     try {
-      const res = await fetch('/api/issues', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${auth.token}` },
-        body: formData
-      });
-      const data = await res.json();
+      const { data } = await api.request('/api/issues', { method: 'POST', body: formData });
 
       if (data.success) {
         app.closeModal('reportIssueModal');
@@ -276,10 +268,7 @@ const studentDashboard = {
     }
 
     try {
-      const res = await fetch('/api/issues', {
-        headers: { 'Authorization': `Bearer ${auth.token}` }
-      });
-      const data = await res.json();
+      const { data } = await api.request('/api/issues');
 
       if (data.success) {
         this.renderKpis(data.issues);
@@ -435,15 +424,10 @@ const studentDashboard = {
 
   async verifyResolution(issueId, confirmed, reopenReason = '', errorEl = null) {
     try {
-      const res = await fetch(`/api/issues/${issueId}/verify`, {
+      const { data } = await api.request(`/api/issues/${issueId}/verify`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${auth.token}`
-        },
-        body: JSON.stringify({ confirmed, reopen_reason: reopenReason })
+        body: { confirmed, reopen_reason: reopenReason }
       });
-      const data = await res.json();
 
       if (data.success) {
         app.closeModal('issueDetailModal');

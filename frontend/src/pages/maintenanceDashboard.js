@@ -146,10 +146,7 @@ const maintenanceDashboard = {
     }
 
     try {
-      const res = await fetch('/api/issues', {
-        headers: { 'Authorization': `Bearer ${auth.token}` }
-      });
-      const data = await res.json();
+      const { data } = await api.request('/api/issues');
 
       if (data.success) {
         this.currentIssues = data.issues;
@@ -300,15 +297,10 @@ const maintenanceDashboard = {
 
   async updateStatus(issueId, newStatus, notes = '') {
     try {
-      const res = await fetch(`/api/issues/${issueId}/status`, {
+      const { data } = await api.request(`/api/issues/${issueId}/status`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${auth.token}`
-        },
-        body: JSON.stringify({ status: newStatus, notes })
+        body: { status: newStatus, notes }
       });
-      const data = await res.json();
 
       if (data.success) {
         app.showToast(`Task updated to ${newStatus.replace(/_/g, ' ')}`, 'success');

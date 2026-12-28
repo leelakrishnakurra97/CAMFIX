@@ -163,7 +163,6 @@ const app = {
   closeModal: (id) => modal.close(id),
   showToast: (msg, type) => dom.showToast(msg, type),
   escapeHtml: (text) => dom.escapeHtml(text),
-  isSafeHref: (url) => dom.isSafeHref(url),
   toggleNotifications: () => notifications.toggle(),
   markAllNotificationsRead: () => notifications.markAllRead(),
   viewIssueDetail: (id) => issueDetail.open(id),

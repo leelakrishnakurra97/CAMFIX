@@ -50,8 +50,7 @@ const qrScanner = {
       );
 
       app.showToast(`Camera active (${facingMode === 'user' ? 'Front Camera' : 'Back Camera'})`, 'info');
-    } catch (err) {
-      console.warn('Camera stream notice:', err);
+    } catch {
       const qrReader = document.getElementById('qrReader');
       if (qrReader) {
         qrReader.innerHTML = `
@@ -69,8 +68,8 @@ const qrScanner = {
       try {
         await this.html5QrCode.stop();
         this.html5QrCode.clear();
-      } catch (err) {
-        console.warn('Camera stop notice:', err);
+      } catch {
+        // Ignore stop errors when camera stream has already ended
       } finally {
         this.isScanning = false;
         this.html5QrCode = null;
@@ -100,10 +99,7 @@ const qrScanner = {
     grid.innerHTML = '<div class="state-box loading"><p>Loading campus assets...</p></div>';
 
     try {
-      const res = await fetch('/api/assets', {
-        headers: { 'Authorization': `Bearer ${auth.token}` }
-      });
-      const data = await res.json();
+      const { data } = await api.request('/api/assets');
 
       if (!data.success) {
         grid.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Failed to load assets.')}</p><button type="button" class="btn btn-outline-sm" onclick="qrScanner.renderSampleQrs()">Retry</button></div>`;
@@ -146,10 +142,7 @@ const qrScanner = {
 
   async processQrScan(qrCode) {
     try {
-      const res = await fetch(`/api/assets/qr/${encodeURIComponent(qrCode)}`, {
-        headers: { 'Authorization': `Bearer ${auth.token}` }
-      });
-      const data = await res.json();
+      const { data } = await api.request(`/api/assets/qr/${encodeURIComponent(qrCode)}`);
 
       if (data.success) {
         this.activeAsset = data.asset;
