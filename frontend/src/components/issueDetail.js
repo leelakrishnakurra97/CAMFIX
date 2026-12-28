@@ -5,6 +5,14 @@
 const issueDetail = {
   currentShareText: '',
 
+  handleImageError(imgEl, label) {
+    if (!imgEl || !imgEl.parentElement) return;
+    const notice = document.createElement('div');
+    notice.className = 'empty-state compact';
+    notice.textContent = `${label} unavailable. Uploaded proof images are temporary in this demo and may be cleared after a server restart.`;
+    imgEl.parentElement.replaceChildren(notice);
+  },
+
   async open(issueId) {
     if (!auth.token) {
       dom.showToast('Please sign in to view issue details', 'warning');
@@ -106,7 +114,7 @@ const issueDetail = {
             <div class="proof-image-preview">
               ${
                 safeBeforeUrl
-                  ? `<img src="${safeBeforeUrl}" alt="Before photo proof" onerror="this.parentElement.innerHTML='<div class=\\'empty-state compact\\'>Photo preview unavailable</div>'">`
+                  ? `<img src="${safeBeforeUrl}" alt="Before photo proof" onerror="issueDetail.handleImageError(this, 'Before photo')">`
                   : '<div class="empty-state compact">No before image provided</div>'
               }
             </div>
@@ -121,7 +129,7 @@ const issueDetail = {
                      <strong>External Proof Link Attached</strong>
                      <a href="${safeAfterUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary-info btn-sm">Open Proof Photo</a>
                    </div>`
-                    : `<img src="${safeAfterUrl}" alt="After resolution photo" onerror="this.parentElement.innerHTML='<div class=\\'empty-state compact\\'>Resolution photo unavailable</div>'">`
+                    : `<img src="${safeAfterUrl}" alt="After resolution photo" onerror="issueDetail.handleImageError(this, 'Resolution photo')">`
                   : '<div class="empty-state compact">Pending technician resolution proof</div>'
               }
             </div>
@@ -177,6 +185,7 @@ const issueDetail = {
               <div class="form-group">
                 <label for="techProofImage">Or Upload Photo File (JPEG, PNG, WEBP, max 5MB)</label>
                 <input type="file" id="techProofImage" accept="image/jpeg,image/png,image/webp">
+                <p class="text-sub" style="font-size:0.78rem;">Demo notice: uploaded files are temporary and may be cleared after a server restart. Use an HTTPS link for persistent proof.</p>
               </div>
 
               <div class="form-group">
