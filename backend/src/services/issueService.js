@@ -32,9 +32,7 @@ function decorateSla(issue) {
 
     const mins = Math.floor(Math.abs(diffMs) / 60000);
     const hrs = Math.floor(mins / 60);
-    timeRemaining = diffMs < 0
-      ? `Breached by ${hrs}h ${mins % 60}m`
-      : `${hrs}h ${mins % 60}m left`;
+    timeRemaining = diffMs < 0 ? `Breached by ${hrs}h ${mins % 60}m` : `${hrs}h ${mins % 60}m left`;
   }
 
   return {
@@ -57,10 +55,10 @@ async function createIssue({
   additionalNotes,
   beforeImageUrl
 }) {
-  const floorCheck = await db.query(
-    'SELECT id, building_id FROM floors WHERE id = $1 AND building_id = $2',
-    [floorId, buildingId]
-  );
+  const floorCheck = await db.query('SELECT id, building_id FROM floors WHERE id = $1 AND building_id = $2', [
+    floorId,
+    buildingId
+  ]);
   if (floorCheck.rows.length === 0) {
     throw new AppError('Selected floor does not belong to the selected building.', 400);
   }
@@ -77,10 +75,10 @@ async function createIssue({
 
   let finalRoomId = null;
   if (/^\d+$/.test(roomInput)) {
-    const roomById = await db.query(
-      'SELECT id FROM rooms WHERE id = $1 AND floor_id = $2',
-      [parseInt(roomInput, 10), floorId]
-    );
+    const roomById = await db.query('SELECT id FROM rooms WHERE id = $1 AND floor_id = $2', [
+      parseInt(roomInput, 10),
+      floorId
+    ]);
     if (roomById.rows.length > 0) {
       finalRoomId = roomById.rows[0].id;
     }
@@ -125,8 +123,19 @@ async function createIssue({
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
         RETURNING *`,
         [
-          issueCode, user.id, assetId, buildingId, floorId, finalRoomId, category, severity,
-          priority, priorityReason, fullDescription, beforeImageUrl, initialStatus,
+          issueCode,
+          user.id,
+          assetId,
+          buildingId,
+          floorId,
+          finalRoomId,
+          category,
+          severity,
+          priority,
+          priorityReason,
+          fullDescription,
+          beforeImageUrl,
+          initialStatus,
           duplicateCheck.isDuplicate,
           duplicateCheck.isDuplicate ? duplicateCheck.primaryIssue.id : null,
           slaDeadline
@@ -135,7 +144,8 @@ async function createIssue({
       issue = insertRes.rows[0];
       break;
     } catch (err) {
-      const isUniqueErr = err.code === '23505' ||
+      const isUniqueErr =
+        err.code === '23505' ||
         (typeof err.message === 'string' && err.message.includes('UNIQUE constraint failed'));
       if (!isUniqueErr || attempt === 4) {
         throw err;
@@ -155,20 +165,27 @@ async function createIssue({
   );
 
   if (assignedTeam && !duplicateCheck.isDuplicate) {
-    await db.query(
-      `INSERT INTO assignments (issue_id, team_id, status) VALUES ($1, $2, 'ASSIGNED')`,
-      [issue.id, assignedTeam.id]
-    );
-    await db.query(
-      `UPDATE issues SET status = 'ASSIGNED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-      [issue.id]
-    );
+    await db.query(`INSERT INTO assignments (issue_id, team_id, status) VALUES ($1, $2, 'ASSIGNED')`, [
+      issue.id,
+      assignedTeam.id
+    ]);
+    await db.query(`UPDATE issues SET status = 'ASSIGNED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [
+      issue.id
+    ]);
     issue.status = 'ASSIGNED';
 
     await db.query(
       `INSERT INTO issue_history (issue_id, actor_id, actor_name, action, previous_status, new_status, notes)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [issue.id, null, 'CAMFIX Engine', 'AUTO_ASSIGNED', initialStatus, 'ASSIGNED', `Auto-assigned to ${assignedTeam.name}`]
+      [
+        issue.id,
+        null,
+        'CAMFIX Engine',
+        'AUTO_ASSIGNED',
+        initialStatus,
+        'ASSIGNED',
+        `Auto-assigned to ${assignedTeam.name}`
+      ]
     );
   }
 

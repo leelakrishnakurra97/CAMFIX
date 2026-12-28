@@ -29,10 +29,10 @@ async function seedReferenceData() {
     ['ADMIN', 'Campus Facility and System Administrator']
   ];
   for (const [name, description] of roles) {
-    await db.query(
-      'INSERT INTO roles (name, description) VALUES ($1, $2) ON CONFLICT (name) DO NOTHING',
-      [name, description]
-    );
+    await db.query('INSERT INTO roles (name, description) VALUES ($1, $2) ON CONFLICT (name) DO NOTHING', [
+      name,
+      description
+    ]);
   }
 
   // 2. Maintenance Teams
@@ -97,10 +97,10 @@ async function seedReferenceData() {
   for (const [bCode, fNum, rNum, rName] of roomSpecs) {
     const bId = buildingMap.get(bCode);
     if (!bId) continue;
-    const flRes = await db.query(
-      'SELECT id FROM floors WHERE building_id = $1 AND floor_number = $2',
-      [bId, fNum]
-    );
+    const flRes = await db.query('SELECT id FROM floors WHERE building_id = $1 AND floor_number = $2', [
+      bId,
+      fNum
+    ]);
     if (flRes.rows.length === 0) continue;
     await db.query(
       'INSERT INTO rooms (floor_id, room_number, name) VALUES ($1, $2, $3) ON CONFLICT (floor_id, room_number) DO NOTHING',
@@ -142,8 +142,13 @@ async function seedDemoData() {
   const demoUserPassword = process.env.DEMO_USER_PASSWORD;
   const demoAdminPassword = process.env.DEMO_ADMIN_PASSWORD;
 
-  if ((!demoUserPassword || demoUserPassword.length < 8) && (!demoAdminPassword || demoAdminPassword.length < 8)) {
-    console.warn('DEMO_MODE=true, but neither DEMO_USER_PASSWORD nor DEMO_ADMIN_PASSWORD (min 8 chars) is set. Skipping demo user seeding.');
+  if (
+    (!demoUserPassword || demoUserPassword.length < 8) &&
+    (!demoAdminPassword || demoAdminPassword.length < 8)
+  ) {
+    console.warn(
+      'DEMO_MODE=true, but neither DEMO_USER_PASSWORD nor DEMO_ADMIN_PASSWORD (min 8 chars) is set. Skipping demo user seeding.'
+    );
     return;
   }
 
@@ -157,7 +162,13 @@ async function seedDemoData() {
     const nonAdminUsers = [
       ['Alex Rivera', 'student@campus.edu', userHash, 'STUDENT', null],
       ['Sarah Chen', 'student2@campus.edu', userHash, 'STUDENT', null],
-      ['Mike Electrician', 'tech.electrical@campus.edu', userHash, 'MAINTENANCE', teamMap.get('Electrical Team') || null],
+      [
+        'Mike Electrician',
+        'tech.electrical@campus.edu',
+        userHash,
+        'MAINTENANCE',
+        teamMap.get('Electrical Team') || null
+      ],
       ['David Tech', 'tech.it@campus.edu', userHash, 'MAINTENANCE', teamMap.get('IT Team') || null],
       ['Tom HVAC', 'tech.hvac@campus.edu', userHash, 'MAINTENANCE', teamMap.get('HVAC Team') || null]
     ];
@@ -183,7 +194,9 @@ async function seedDemoData() {
     createdUsers.set(res.rows[0].email, res.rows[0].id);
     console.log('Seeded demo admin account (password from DEMO_ADMIN_PASSWORD).');
   } else {
-    console.warn('Skipping demo admin account: set DEMO_ADMIN_PASSWORD (min 8 chars). Never use a public password for admin.');
+    console.warn(
+      'Skipping demo admin account: set DEMO_ADMIN_PASSWORD (min 8 chars). Never use a public password for admin.'
+    );
   }
 
   // Helper to locate room IDs cleanly without hardcoded IDs
@@ -212,13 +225,33 @@ async function seedDemoData() {
   }
 
   const assetsData = [
-    { id: 'AB2-305-P01', name: 'UltraHD Overhead Projector', category: 'Projector/AV', room_id: loc305?.room_id },
+    {
+      id: 'AB2-305-P01',
+      name: 'UltraHD Overhead Projector',
+      category: 'Projector/AV',
+      room_id: loc305?.room_id
+    },
     { id: 'AB2-305-AC1', name: 'Dual Inverter AC Unit', category: 'HVAC', room_id: loc305?.room_id },
-    { id: 'AB2-306-E01', name: 'Main Power Outlet Distribution Box', category: 'Electrical', room_id: loc306?.room_id },
+    {
+      id: 'AB2-306-E01',
+      name: 'Main Power Outlet Distribution Box',
+      category: 'Electrical',
+      room_id: loc306?.room_id
+    },
     { id: 'AB1-102-L01', name: 'Ceiling Lighting Panel', category: 'Electrical', room_id: loc102?.room_id },
-    { id: 'MB-101-W01', name: 'RO Water Dispenser and Cooler', category: 'Plumbing', room_id: loc101?.room_id },
+    {
+      id: 'MB-101-W01',
+      name: 'RO Water Dispenser and Cooler',
+      category: 'Plumbing',
+      room_id: loc101?.room_id
+    },
     { id: 'LIB-201-F01', name: 'High-Speed Ceiling Fan', category: 'Furniture', room_id: loc201?.room_id },
-    { id: 'HOSTEL-A10-W01', name: 'Washroom Sensor Flush Unit', category: 'Washroom', room_id: locA10?.room_id }
+    {
+      id: 'HOSTEL-A10-W01',
+      name: 'Washroom Sensor Flush Unit',
+      category: 'Washroom',
+      room_id: locA10?.room_id
+    }
   ].filter((a) => a.room_id);
 
   const assetIds = new Map();
@@ -249,7 +282,9 @@ async function seedDemoData() {
     return;
   }
 
-  const sampleElecExists = fs.existsSync(path.join(__dirname, '..', '..', 'frontend', 'src', 'assets', 'sample_electrical.jpg'));
+  const sampleElecExists = fs.existsSync(
+    path.join(__dirname, '..', '..', 'frontend', 'src', 'assets', 'sample_electrical.jpg')
+  );
   const sampleElecUrl = sampleElecExists ? '/src/assets/sample_electrical.jpg' : null;
 
   const issue1Sla = new Date(Date.now() + 30 * 60 * 1000).toISOString();
@@ -259,11 +294,20 @@ async function seedDemoData() {
       priority_reason, description, status, sla_deadline, before_image_url
     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
     [
-      '#1001', student1Id, assetIds.get('AB2-306-E01') || null, loc306.building_id, loc306.floor_id, loc306.room_id,
-      'Electrical', 'Critical', 'CRITICAL',
+      '#1001',
+      student1Id,
+      assetIds.get('AB2-306-E01') || null,
+      loc306.building_id,
+      loc306.floor_id,
+      loc306.room_id,
+      'Electrical',
+      'Critical',
+      'CRITICAL',
       'CRITICAL priority assigned: Safety keywords detected (wire, spark, exposed). Immediate hazard response required.',
       'Exposed live wire detected near Lab 306 rack 4. Sparks visible.',
-      'IN_PROGRESS', issue1Sla, sampleElecUrl
+      'IN_PROGRESS',
+      issue1Sla,
+      sampleElecUrl
     ]
   );
   const iss1Id = iss1.rows[0].id;
@@ -278,7 +322,15 @@ async function seedDemoData() {
   );
   await db.query(
     `INSERT INTO issue_history (issue_id, actor_id, actor_name, action, previous_status, new_status, notes) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [iss1Id, electTechId, 'Mike Electrician', 'ACCEPTED', 'ASSIGNED', 'IN_PROGRESS', 'Technician accepted assignment and arrived on site']
+    [
+      iss1Id,
+      electTechId,
+      'Mike Electrician',
+      'ACCEPTED',
+      'ASSIGNED',
+      'IN_PROGRESS',
+      'Technician accepted assignment and arrived on site'
+    ]
   );
 
   const issue2Sla = new Date(Date.now() + 90 * 60 * 1000).toISOString();
@@ -288,11 +340,19 @@ async function seedDemoData() {
       priority_reason, description, status, sla_deadline
     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
     [
-      '#1002', student2Id, assetIds.get('MB-101-W01') || null, loc101.building_id, loc101.floor_id, loc101.room_id,
-      'Plumbing', 'High', 'HIGH',
+      '#1002',
+      student2Id,
+      assetIds.get('MB-101-W01') || null,
+      loc101.building_id,
+      loc101.floor_id,
+      loc101.room_id,
+      'Plumbing',
+      'High',
+      'HIGH',
       'HIGH priority assigned: Critical facility category (Plumbing) with high operational impact.',
       'Water dispenser leaking onto reception floor creating a slip hazard.',
-      'VERIFIED', issue2Sla
+      'VERIFIED',
+      issue2Sla
     ]
   );
 
@@ -302,8 +362,15 @@ async function seedDemoData() {
       priority_reason, description, status, resolved_at
     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, CURRENT_TIMESTAMP) RETURNING id`,
     [
-      '#1003', student1Id, assetIds.get('HOSTEL-A10-W01') || null, locA10.building_id, locA10.floor_id, locA10.room_id,
-      'Washroom', 'High', 'HIGH',
+      '#1003',
+      student1Id,
+      assetIds.get('HOSTEL-A10-W01') || null,
+      locA10.building_id,
+      locA10.floor_id,
+      locA10.room_id,
+      'Washroom',
+      'High',
+      'HIGH',
       'HIGH priority assigned: Critical facility category (Washroom) with high operational impact.',
       'Automatic sensor flush failure in Hostel Block A washroom.',
       'AWAITING_VERIFICATION'
@@ -317,25 +384,54 @@ async function seedDemoData() {
   );
   await db.query(
     `INSERT INTO issue_history (issue_id, actor_id, actor_name, action, previous_status, new_status, notes) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [iss3Id, electTechId, 'Mike Electrician', 'RESOLVED', 'IN_PROGRESS', 'AWAITING_VERIFICATION', 'Replaced solenoid valve and verified flow. Ready for student verification.']
+    [
+      iss3Id,
+      electTechId,
+      'Mike Electrician',
+      'RESOLVED',
+      'IN_PROGRESS',
+      'AWAITING_VERIFICATION',
+      'Replaced solenoid valve and verified flow. Ready for student verification.'
+    ]
   );
 
   await db.query(
     `INSERT INTO notifications (user_id, title, message, type, issue_id, is_read) VALUES ($1, $2, $3, $4, $5, $6)`,
-    [student1Id, 'Verification Needed', 'Issue #1003 has been marked resolved. Please review and confirm.', 'VERIFICATION', iss3Id, false]
+    [
+      student1Id,
+      'Verification Needed',
+      'Issue #1003 has been marked resolved. Please review and confirm.',
+      'VERIFICATION',
+      iss3Id,
+      false
+    ]
   );
 
   if (electTechId) {
     await db.query(
       `INSERT INTO notifications (user_id, title, message, type, issue_id, is_read) VALUES ($1, $2, $3, $4, $5, $6)`,
-      [electTechId, 'Critical Issue Assigned', 'Critical issue #1001 in AB-2 Room 306 is assigned to your team.', 'CRITICAL', iss1Id, true]
+      [
+        electTechId,
+        'Critical Issue Assigned',
+        'Critical issue #1001 in AB-2 Room 306 is assigned to your team.',
+        'CRITICAL',
+        iss1Id,
+        true
+      ]
     );
   }
 
   if (adminId) {
     await db.query(
       `INSERT INTO notifications (user_id, title, message, type, issue_id, is_read) VALUES ($1, $2, $3, $4, $5, $6)`,
-      [adminId, 'SLA Warning Alert', 'Issue #1001 is within 30 minutes of its SLA deadline.', 'WARNING', iss1Id, false]
+      [
+        adminId,
+        'SLA Warning Alert',
+        'Issue #1001 is within 30 minutes of its SLA deadline.',
+        'WARNING',
+        iss1Id,
+        false
+      ]
     );
   }
 

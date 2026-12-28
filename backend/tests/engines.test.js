@@ -46,13 +46,19 @@ test('validate helpers enforce email, password, IDs, enums, asset IDs, and safe 
   assert.throws(() => parsePositiveInt('-5', 'id'));
   assert.throws(() => parsePositiveInt('12abc', 'id'));
 
-  assert.equal(validateEnum('electrical', ALLOWED_CATEGORIES, 'category', { caseInsensitive: true }), 'Electrical');
+  assert.equal(
+    validateEnum('electrical', ALLOWED_CATEGORIES, 'category', { caseInsensitive: true }),
+    'Electrical'
+  );
   assert.throws(() => validateEnum('InvalidCat', ALLOWED_CATEGORIES, 'category'));
 
   assert.equal(validateAssetCode('AB2-305-P01'), 'AB2-305-P01');
   assert.throws(() => validateAssetCode('../etc/passwd'));
 
-  assert.equal(validateSafeUrl('https://drive.google.com/file/d/abc123/view'), 'https://drive.google.com/file/d/abc123/view');
+  assert.equal(
+    validateSafeUrl('https://drive.google.com/file/d/abc123/view'),
+    'https://drive.google.com/file/d/abc123/view'
+  );
   assert.equal(validateSafeUrl('/uploads/img-123.png'), '/uploads/img-123.png');
   assert.throws(() => validateSafeUrl('javascript:alert(1)'));
   assert.throws(() => validateSafeUrl('http://insecure.example.com/file.png'));
@@ -156,7 +162,19 @@ test('assignmentEngine, SLA calculator, and duplicateDetector work on database',
     const issRes = await db.query(
       `INSERT INTO issues (issue_code, student_id, asset_id, building_id, floor_id, room_id, category, severity, priority, description, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-      ['#9001', userRes.rows[0].id, assetRes.rows[0].id, loc.building_id, loc.floor_id, loc.room_id, 'Projector/AV', 'High', 'HIGH', 'No lamp output', 'ASSIGNED']
+      [
+        '#9001',
+        userRes.rows[0].id,
+        assetRes.rows[0].id,
+        loc.building_id,
+        loc.floor_id,
+        loc.room_id,
+        'Projector/AV',
+        'High',
+        'HIGH',
+        'No lamp output',
+        'ASSIGNED'
+      ]
     );
 
     const assetDup = await checkForDuplicates(assetRes.rows[0].id, loc.room_id, 'Projector/AV');

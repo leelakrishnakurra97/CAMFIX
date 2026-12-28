@@ -133,29 +133,46 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   assert.equal(s2Reg.body.user.role, 'STUDENT');
   const s2Token = s2Reg.body.token;
 
-  assert.equal((await api('POST', '/api/auth/register', {
-    body: { name: 'Dup', email: s1Email, password: 'Password123!' }
-  })).status, 409);
-  assert.equal((await api('POST', '/api/auth/register', {
-    body: { name: 'Weak', email: `weak-${Date.now()}@campus.edu`, password: '123' }
-  })).status, 400);
+  assert.equal(
+    (
+      await api('POST', '/api/auth/register', {
+        body: { name: 'Dup', email: s1Email, password: 'Password123!' }
+      })
+    ).status,
+    409
+  );
+  assert.equal(
+    (
+      await api('POST', '/api/auth/register', {
+        body: { name: 'Weak', email: `weak-${Date.now()}@campus.edu`, password: '123' }
+      })
+    ).status,
+    400
+  );
 
   const adminEmail = `admin-${Date.now()}@campus.edu`;
   const adminPass = 'AdminStr0ng!Pass';
   const adminHash = await bcrypt.hash(adminPass, 10);
-  await db.query(
-    `INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4)`,
-    ['Test Admin', adminEmail, adminHash, 'ADMIN']
-  );
+  await db.query(`INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4)`, [
+    'Test Admin',
+    adminEmail,
+    adminHash,
+    'ADMIN'
+  ]);
   const adminLogin = await api('POST', '/api/auth/login', {
     body: { email: adminEmail, password: adminPass }
   });
   assert.equal(adminLogin.status, 200);
   const adminToken = adminLogin.body.token;
 
-  assert.equal((await api('POST', '/api/auth/login', {
-    body: { email: adminEmail, password: 'WrongPassword!' }
-  })).status, 401);
+  assert.equal(
+    (
+      await api('POST', '/api/auth/login', {
+        body: { email: adminEmail, password: 'WrongPassword!' }
+      })
+    ).status,
+    401
+  );
 
   const techEmail = `tech-${Date.now()}@campus.edu`;
   const techCreate = await api('POST', '/api/users', {
@@ -170,28 +187,48 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   const techToken = techLogin.body.token;
 
   assert.equal((await api('GET', '/api/users', { token: s1Token })).status, 403);
-  assert.equal((await api('POST', '/api/users', {
-    token: s1Token,
-    body: { name: 'X', email: 'x@campus.edu', password: 'Password123!', role: 'ADMIN' }
-  })).status, 403);
+  assert.equal(
+    (
+      await api('POST', '/api/users', {
+        token: s1Token,
+        body: { name: 'X', email: 'x@campus.edu', password: 'Password123!', role: 'ADMIN' }
+      })
+    ).status,
+    403
+  );
   assert.equal((await api('GET', '/api/assignments', { token: s1Token })).status, 403);
   assert.equal((await api('GET', '/api/sla/breaches', { token: s1Token })).status, 403);
-  assert.equal((await api('POST', '/api/sla/rules', {
-    token: s1Token,
-    body: { category: 'HVAC', severity: 'Low', resolution_hours: 10 }
-  })).status, 403);
+  assert.equal(
+    (
+      await api('POST', '/api/sla/rules', {
+        token: s1Token,
+        body: { category: 'HVAC', severity: 'Low', resolution_hours: 10 }
+      })
+    ).status,
+    403
+  );
   assert.equal((await api('GET', '/api/analytics/dashboard', { token: s1Token })).status, 403);
 
   assert.equal((await api('GET', '/api/assignments', { token: techToken })).status, 200);
   assert.equal((await api('GET', '/api/sla/breaches', { token: techToken })).status, 200);
-  assert.equal((await api('POST', '/api/users', {
-    token: techToken,
-    body: { name: 'Nope', email: 'nope@campus.edu', password: 'Password123!', role: 'ADMIN' }
-  })).status, 403);
-  assert.equal((await api('PUT', `/api/users/${s1Id}/team`, {
-    token: techToken,
-    body: { team_id: 1 }
-  })).status, 403);
+  assert.equal(
+    (
+      await api('POST', '/api/users', {
+        token: techToken,
+        body: { name: 'Nope', email: 'nope@campus.edu', password: 'Password123!', role: 'ADMIN' }
+      })
+    ).status,
+    403
+  );
+  assert.equal(
+    (
+      await api('PUT', `/api/users/${s1Id}/team`, {
+        token: techToken,
+        body: { team_id: 1 }
+      })
+    ).status,
+    403
+  );
 
   const techUsers = await api('GET', '/api/users', { token: techToken });
   assert.equal(techUsers.status, 200);
@@ -238,10 +275,15 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   assert.equal(s2ListSpoof.status, 200);
   assert.ok(s2ListSpoof.body.issues.every((i) => i.id !== issueId));
   assert.equal((await api('GET', `/api/issues/${issueId}`, { token: s2Token })).status, 403);
-  assert.equal((await api('PATCH', `/api/issues/${issueId}/status`, {
-    token: s2Token,
-    body: { status: 'CLOSED' }
-  })).status, 403);
+  assert.equal(
+    (
+      await api('PATCH', `/api/issues/${issueId}/status`, {
+        token: s2Token,
+        body: { status: 'CLOSED' }
+      })
+    ).status,
+    403
+  );
 
   const s2Map = await api('GET', '/api/analytics/campus-map', { token: s2Token });
   assert.equal(s2Map.status, 200);
@@ -257,15 +299,25 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   spoofForm.append('image', new Blob(['<svg onload="alert(1)"></svg>'], { type: 'image/png' }), 'evil.png');
   assert.equal((await api('POST', '/api/issues', { token: s1Token, body: spoofForm })).status, 400);
 
-  assert.equal((await api('PATCH', `/api/issues/${issueId}/status`, {
-    token: techToken,
-    body: { status: 'RESOLVED', resolution_url: 'javascript:alert(1)' }
-  })).status, 400);
+  assert.equal(
+    (
+      await api('PATCH', `/api/issues/${issueId}/status`, {
+        token: techToken,
+        body: { status: 'RESOLVED', resolution_url: 'javascript:alert(1)' }
+      })
+    ).status,
+    400
+  );
 
-  assert.equal((await api('POST', `/api/issues/${issueId}/verify`, {
-    token: s1Token,
-    body: { confirmed: true }
-  })).status, 409);
+  assert.equal(
+    (
+      await api('POST', `/api/issues/${issueId}/verify`, {
+        token: s1Token,
+        body: { confirmed: true }
+      })
+    ).status,
+    409
+  );
 
   const resolveRes = await api('PATCH', `/api/issues/${issueId}/status`, {
     token: techToken,
@@ -285,10 +337,15 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   assert.equal(reopenRes.status, 200);
   assert.equal(reopenRes.body.status, 'REOPENED');
 
-  assert.equal((await api('PATCH', `/api/issues/${issueId}/status`, {
-    token: techToken,
-    body: { status: 'RESOLVED', notes: 'Replaced breaker.' }
-  })).status, 200);
+  assert.equal(
+    (
+      await api('PATCH', `/api/issues/${issueId}/status`, {
+        token: techToken,
+        body: { status: 'RESOLVED', notes: 'Replaced breaker.' }
+      })
+    ).status,
+    200
+  );
   const closeRes = await api('POST', `/api/issues/${issueId}/verify`, {
     token: s1Token,
     body: { confirmed: true }
@@ -301,14 +358,24 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   assert.equal(dash.body.kpis.closed, 1);
   assert.equal(typeof dash.body.kpis.avgResolutionHours, 'number');
 
-  assert.equal((await api('POST', '/api/sla/rules', {
-    token: adminToken,
-    body: { category: 'HVAC', severity: 'Low', resolution_hours: 24, warning_hours: 6 }
-  })).status, 200);
-  assert.equal((await api('POST', '/api/sla/rules', {
-    token: adminToken,
-    body: { category: 'HVAC', severity: 'Low', resolution_hours: 10, warning_hours: 12 }
-  })).status, 400);
+  assert.equal(
+    (
+      await api('POST', '/api/sla/rules', {
+        token: adminToken,
+        body: { category: 'HVAC', severity: 'Low', resolution_hours: 24, warning_hours: 6 }
+      })
+    ).status,
+    200
+  );
+  assert.equal(
+    (
+      await api('POST', '/api/sla/rules', {
+        token: adminToken,
+        body: { category: 'HVAC', severity: 'Low', resolution_hours: 10, warning_hours: 12 }
+      })
+    ).status,
+    400
+  );
 });
 
 test('demo seed requires DEMO_ADMIN_PASSWORD for admin account', () => {
@@ -316,7 +383,9 @@ test('demo seed requires DEMO_ADMIN_PASSWORD for admin account', () => {
   try {
     const res = spawnSync(
       process.execPath,
-      ['-e', `
+      [
+        '-e',
+        `
         process.env.DB_CLIENT = 'sqlite';
         process.env.SQLITE_PATH = ${JSON.stringify(path.join(demoDir, 'demo.sqlite'))};
         process.env.UPLOAD_DIR = ${JSON.stringify(path.join(demoDir, 'uploads'))};
@@ -332,7 +401,8 @@ test('demo seed requires DEMO_ADMIN_PASSWORD for admin account', () => {
           console.log(JSON.stringify({ admins: admins.rows.length, students: students.rows.length, hostelAsset: assets.rows.length }));
           await db.closeDb();
         }).catch((e) => { console.error(e); process.exit(1); });
-      `],
+      `
+      ],
       { cwd: REPO_ROOT, encoding: 'utf8' }
     );
     assert.equal(res.status, 0, res.stderr);
@@ -353,9 +423,21 @@ test('auth rate limiter returns 429 after exceeding max attempts', async () => {
   await new Promise((resolve) => limitedServer.once('listening', resolve));
   const url = `http://127.0.0.1:${limitedServer.address().port}/api/auth/login`;
   try {
-    const r1 = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'a@b.co', password: 'x' }) });
-    const r2 = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'a@b.co', password: 'x' }) });
-    const r3 = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'a@b.co', password: 'x' }) });
+    const r1 = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'a@b.co', password: 'x' })
+    });
+    const r2 = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'a@b.co', password: 'x' })
+    });
+    const r3 = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'a@b.co', password: 'x' })
+    });
     assert.equal(r1.status, 401);
     assert.equal(r2.status, 401);
     assert.equal(r3.status, 429);

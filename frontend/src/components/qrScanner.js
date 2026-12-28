@@ -85,7 +85,7 @@ const qrScanner = {
     try {
       const parsed = JSON.parse(qrCodeText);
       if (parsed.asset_id) assetId = parsed.asset_id;
-    } catch (e) {
+    } catch {
       // Raw asset identifier string
     }
 
@@ -107,18 +107,23 @@ const qrScanner = {
       }
 
       if (data.assets.length > 0) {
-        grid.innerHTML = data.assets.map((a) => `
+        grid.innerHTML = data.assets
+          .map(
+            (a) => `
           <button type="button" class="qr-sample-item" onclick="qrScanner.selectQr('${app.escapeHtml(a.asset_id)}')">
             <strong>${app.escapeHtml(a.asset_id)}</strong>
             <div>${app.escapeHtml(a.name)}</div>
             <small class="text-sub">${app.escapeHtml(a.building_code)} | Room ${app.escapeHtml(a.room_number)}</small>
           </button>
-        `).join('');
+        `
+          )
+          .join('');
       } else {
         grid.innerHTML = '<div class="empty-state compact">No active asset QRs found</div>';
       }
-    } catch (err) {
-      grid.innerHTML = '<div class="state-box error"><p>Network error loading assets.</p><button type="button" class="btn btn-outline-sm" onclick="qrScanner.renderSampleQrs()">Retry</button></div>';
+    } catch {
+      grid.innerHTML =
+        '<div class="state-box error"><p>Network error loading assets.</p><button type="button" class="btn btn-outline-sm" onclick="qrScanner.renderSampleQrs()">Retry</button></div>';
     }
   },
 
@@ -151,7 +156,7 @@ const qrScanner = {
       } else {
         app.showToast(data.error || 'QR code not recognized', 'error');
       }
-    } catch (err) {
+    } catch {
       app.showToast('Error verifying QR code', 'error');
     }
   }

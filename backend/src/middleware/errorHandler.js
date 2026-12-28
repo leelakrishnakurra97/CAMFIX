@@ -26,9 +26,10 @@ function errorHandler(err, req, res, next) {
   // Multer upload errors
   if (err.name === 'MulterError') {
     statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
-    message = err.code === 'LIMIT_FILE_SIZE'
-      ? 'Uploaded file exceeds the maximum allowed size.'
-      : 'Invalid file upload request.';
+    message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'Uploaded file exceeds the maximum allowed size.'
+        : 'Invalid file upload request.';
     code = err.code;
   }
 

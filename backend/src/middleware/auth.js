@@ -59,7 +59,7 @@ function verifyToken(req, res, next) {
     const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
     req.user = decoded;
     next();
-  } catch (err) {
+  } catch {
     return res.status(401).json({
       success: false,
       error: 'Invalid or expired token.'

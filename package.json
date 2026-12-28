@@ -1,13 +1,16 @@
 {
   "name": "camfix",
   "version": "1.0.0",
-  "description": "",
+  "description": "Campus maintenance issue reporting, rule-based triage, dispatch tracking, and repair verification.",
   "main": "backend/src/server.js",
   "scripts": {
     "start": "node backend/src/server.js",
     "dev": "node backend/src/server.js",
     "seed": "node backend/database/seed.js",
     "check": "node scripts/check-syntax.js",
+    "lint": "eslint .",
+    "format": "prettier --write \"backend/**/*.js\" \"frontend/src/**/*.js\" \"frontend/src/assets/styles.css\" \"frontend/index.html\" \"scripts/**/*.js\" \"eslint.config.mjs\"",
+    "format:check": "prettier --check \"backend/**/*.js\" \"frontend/src/**/*.js\" \"frontend/src/assets/styles.css\" \"frontend/index.html\" \"scripts/**/*.js\" \"eslint.config.mjs\"",
     "test": "node --test backend/tests/*.test.js"
   },
   "keywords": [],
@@ -26,5 +29,11 @@
     "qrcode": "^1.5.4",
     "sqlite": "^5.1.1",
     "sqlite3": "^6.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3"
   }
 }

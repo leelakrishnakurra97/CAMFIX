@@ -72,8 +72,11 @@ const studentDashboard = {
   populateBuildingDropdown() {
     const sel = document.getElementById('repBuilding');
     if (!sel) return;
-    sel.innerHTML = '<option value="">Select Building</option>' +
-      this.buildingsData.map((b) => `<option value="${b.id}">${app.escapeHtml(b.code)} - ${app.escapeHtml(b.name)}</option>`).join('');
+    sel.innerHTML =
+      '<option value="">Select Building</option>' +
+      this.buildingsData
+        .map((b) => `<option value="${b.id}">${app.escapeHtml(b.code)} - ${app.escapeHtml(b.name)}</option>`)
+        .join('');
   },
 
   onBuildingChange() {
@@ -92,7 +95,9 @@ const studentDashboard = {
 
     const b = this.buildingsData.find((x) => x.id === bId);
     if (b && b.floors) {
-      flSel.innerHTML += b.floors.map((f) => `<option value="${f.id}">${app.escapeHtml(f.name)}</option>`).join('');
+      flSel.innerHTML += b.floors
+        .map((f) => `<option value="${f.id}">${app.escapeHtml(f.name)}</option>`)
+        .join('');
       flSel.disabled = false;
     }
   },
@@ -214,7 +219,9 @@ const studentDashboard = {
     const building_id = document.getElementById('repBuilding').value;
     const floor_id = document.getElementById('repFloor').value;
     const room_input = document.getElementById('repRoom').value.trim();
-    const asset_input = document.getElementById('repAsset') ? document.getElementById('repAsset').value.trim() : '';
+    const asset_input = document.getElementById('repAsset')
+      ? document.getElementById('repAsset').value.trim()
+      : '';
     const imageFile = document.getElementById('repImage').files[0];
 
     const formData = new FormData();
@@ -240,9 +247,15 @@ const studentDashboard = {
         app.closeModal('reportIssueModal');
 
         if (data.duplicateCheck && data.duplicateCheck.isDuplicate) {
-          app.showToast(`Report linked to active duplicate issue ${data.duplicateCheck.primaryIssue.issue_code}`, 'warning');
+          app.showToast(
+            `Report linked to active duplicate issue ${data.duplicateCheck.primaryIssue.issue_code}`,
+            'warning'
+          );
         } else {
-          app.showToast(`Issue ${data.issue.issue_code} reported. Priority: ${data.issue.priority}`, 'success');
+          app.showToast(
+            `Issue ${data.issue.issue_code} reported. Priority: ${data.issue.priority}`,
+            'success'
+          );
         }
 
         app.checkEmergencyAlerts();
@@ -250,7 +263,7 @@ const studentDashboard = {
       } else {
         this.showReportError(data.error || 'Failed to submit report.');
       }
-    } catch (err) {
+    } catch {
       this.showReportError('Network error while submitting issue. Please try again.');
     } finally {
       if (submitBtn) {
@@ -277,16 +290,19 @@ const studentDashboard = {
       } else if (grid) {
         grid.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Could not load your reports.')}</p><button type="button" class="btn btn-outline-sm" onclick="studentDashboard.loadStudentIssues()">Retry</button></div>`;
       }
-    } catch (err) {
+    } catch {
       if (grid) {
-        grid.innerHTML = '<div class="state-box error"><p>Network error loading your reports.</p><button type="button" class="btn btn-outline-sm" onclick="studentDashboard.loadStudentIssues()">Retry</button></div>';
+        grid.innerHTML =
+          '<div class="state-box error"><p>Network error loading your reports.</p><button type="button" class="btn btn-outline-sm" onclick="studentDashboard.loadStudentIssues()">Retry</button></div>';
       }
     }
   },
 
   renderKpis(issues) {
     const total = issues.length;
-    const open = issues.filter((i) => ['REPORTED', 'VERIFIED', 'ASSIGNED', 'IN_PROGRESS', 'REOPENED'].includes(i.status)).length;
+    const open = issues.filter((i) =>
+      ['REPORTED', 'VERIFIED', 'ASSIGNED', 'IN_PROGRESS', 'REOPENED'].includes(i.status)
+    ).length;
     const verify = issues.filter((i) => i.status === 'AWAITING_VERIFICATION').length;
     const closed = issues.filter((i) => i.status === 'CLOSED').length;
 
@@ -310,7 +326,9 @@ const studentDashboard = {
       return;
     }
 
-    container.innerHTML = verifyIssues.map((i) => `
+    container.innerHTML = verifyIssues
+      .map(
+        (i) => `
       <div class="verification-proof-box">
         <div class="verification-alert-row">
           <div>
@@ -321,7 +339,9 @@ const studentDashboard = {
           <button type="button" class="btn btn-primary" onclick="app.viewIssueDetail(${i.id})">Review Proof and Verify</button>
         </div>
       </div>
-    `).join('');
+    `
+      )
+      .join('');
   },
 
   handleCardKeydown(event, issueId) {
@@ -335,11 +355,14 @@ const studentDashboard = {
     const grid = document.getElementById('studentIssueGrid');
     if (!grid) return;
     if (issues.length === 0) {
-      grid.innerHTML = '<div class="empty-state">You have not submitted any issue reports yet. Click "Report New Issue" to submit one.</div>';
+      grid.innerHTML =
+        '<div class="empty-state">You have not submitted any issue reports yet. Click "Report New Issue" to submit one.</div>';
       return;
     }
 
-    grid.innerHTML = issues.map((i) => `
+    grid.innerHTML = issues
+      .map(
+        (i) => `
       <div class="issue-card clickable ${i.priority === 'CRITICAL' ? 'critical-border' : ''}" role="button" tabindex="0" onclick="app.viewIssueDetail(${i.id})" onkeydown="studentDashboard.handleCardKeydown(event, ${i.id})" aria-label="View issue ${app.escapeHtml(i.issue_code)}">
         <div class="issue-card-header">
           <span class="issue-code">${app.escapeHtml(i.issue_code)}</span>
@@ -367,15 +390,21 @@ const studentDashboard = {
             <span>SLA Deadline</span>
             <strong>${i.sla_deadline ? new Date(i.sla_deadline).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'Monitored'}</strong>
           </div>
-          ${i.updated_at ? `
+          ${
+            i.updated_at
+              ? `
           <div class="process-date-row">
             <span>Last Step</span>
             <strong>${new Date(i.updated_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong>
           </div>
-          ` : ''}
+          `
+              : ''
+          }
         </div>
       </div>
-    `).join('');
+    `
+      )
+      .join('');
   },
 
   openReopenModal(issueId) {
@@ -441,7 +470,7 @@ const studentDashboard = {
       } else {
         app.showToast(data.error || 'Verification failed', 'error');
       }
-    } catch (err) {
+    } catch {
       if (errorEl) {
         errorEl.textContent = 'Network error recording verification choice.';
         errorEl.style.display = 'block';

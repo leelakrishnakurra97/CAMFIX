@@ -71,20 +71,19 @@ async function getDashboardAnalytics() {
     if (issue.status === 'CLOSED') trendEntry.closed += 1;
   }
 
-  const slaCompliance = totalCount > 0
-    ? Math.max(0, Math.round(((totalCount - breachedCount) / totalCount) * 100))
-    : 100;
+  const slaCompliance =
+    totalCount > 0 ? Math.max(0, Math.round(((totalCount - breachedCount) / totalCount) * 100)) : 100;
 
-  const avgResolutionHours = resolutionDurations.length > 0
-    ? Number((resolutionDurations.reduce((sum, h) => sum + h, 0) / resolutionDurations.length).toFixed(1))
-    : null;
+  const avgResolutionHours =
+    resolutionDurations.length > 0
+      ? Number((resolutionDurations.reduce((sum, h) => sum + h, 0) / resolutionDurations.length).toFixed(1))
+      : null;
 
   const byCategory = Array.from(categoryCounts.entries())
     .map(([category, count]) => ({ category, count }))
     .sort((a, b) => b.count - a.count);
 
-  const byBuilding = Array.from(buildingCounts.values())
-    .sort((a, b) => b.count - a.count);
+  const byBuilding = Array.from(buildingCounts.values()).sort((a, b) => b.count - a.count);
 
   const trend = Array.from(trendCounts.values())
     .sort((a, b) => a.report_date.localeCompare(b.report_date))
@@ -137,9 +136,7 @@ async function getCampusMap(user) {
           .map((room) => {
             const roomIssues = issuesRes.rows.filter((i) => i.room_id === room.id);
             const criticalCount = roomIssues.filter((i) => i.priority === 'CRITICAL').length;
-            const visibleIssues = isStaff
-              ? roomIssues
-              : roomIssues.filter((i) => i.student_id === user.id);
+            const visibleIssues = isStaff ? roomIssues : roomIssues.filter((i) => i.student_id === user.id);
 
             return {
               ...room,

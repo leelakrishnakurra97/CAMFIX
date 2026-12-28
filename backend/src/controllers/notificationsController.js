@@ -20,7 +20,10 @@ async function markRead(req, res, next) {
       await db.query(`UPDATE notifications SET is_read = true WHERE user_id = $1`, [req.user.id]);
     } else {
       const notifId = parsePositiveInt(req.params.id, 'notification id');
-      await db.query(`UPDATE notifications SET is_read = true WHERE id = $1 AND user_id = $2`, [notifId, req.user.id]);
+      await db.query(`UPDATE notifications SET is_read = true WHERE id = $1 AND user_id = $2`, [
+        notifId,
+        req.user.id
+      ]);
     }
     res.json({ success: true, message: 'Notification marked as read.' });
   } catch (err) {

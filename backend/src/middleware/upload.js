@@ -36,7 +36,10 @@ const storage = multer.diskStorage({
 
 const fileFilter = (req, file, cb) => {
   if (!MIME_TO_EXT[file.mimetype]) {
-    return cb(new AppError('Only JPEG, PNG, and WEBP image files are allowed.', 400, 'INVALID_FILE_TYPE'), false);
+    return cb(
+      new AppError('Only JPEG, PNG, and WEBP image files are allowed.', 400, 'INVALID_FILE_TYPE'),
+      false
+    );
   }
   const origExt = path.extname(file.originalname || '').toLowerCase();
   const validExts = ['.jpg', '.jpeg', '.png', '.webp'];
@@ -49,7 +52,7 @@ const fileFilter = (req, file, cb) => {
 function hasValidMagicBytes(filePath, mimeType) {
   const fd = fs.openSync(filePath, 'r');
   const buf = Buffer.alloc(12);
-  let bytesRead = 0;
+  let bytesRead;
   try {
     bytesRead = fs.readSync(fd, buf, 0, 12, 0);
   } finally {
@@ -63,15 +66,25 @@ function hasValidMagicBytes(filePath, mimeType) {
   }
 
   if (mimeType === 'image/png') {
-    return bytesRead >= 8 &&
-      buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
-      buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a;
+    return (
+      bytesRead >= 8 &&
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47 &&
+      buf[4] === 0x0d &&
+      buf[5] === 0x0a &&
+      buf[6] === 0x1a &&
+      buf[7] === 0x0a
+    );
   }
 
   if (mimeType === 'image/webp') {
-    return bytesRead >= 12 &&
+    return (
+      bytesRead >= 12 &&
       buf.slice(0, 4).toString('ascii') === 'RIFF' &&
-      buf.slice(8, 12).toString('ascii') === 'WEBP';
+      buf.slice(8, 12).toString('ascii') === 'WEBP'
+    );
   }
 
   return false;
@@ -83,7 +96,13 @@ function verifyUploadedImage(req, res, next) {
   try {
     if (!hasValidMagicBytes(req.file.path, req.file.mimetype)) {
       fs.unlink(req.file.path, () => {});
-      return next(new AppError('Uploaded file content does not match a valid JPEG, PNG, or WEBP image.', 400, 'INVALID_IMAGE_CONTENT'));
+      return next(
+        new AppError(
+          'Uploaded file content does not match a valid JPEG, PNG, or WEBP image.',
+          400,
+          'INVALID_IMAGE_CONTENT'
+        )
+      );
     }
     return next();
   } catch (err) {

@@ -52,11 +52,21 @@ async function createOrUpdateAssignment(req, res, next) {
       );
     }
 
-    await db.query(`UPDATE issues SET status = 'ASSIGNED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [issueId]);
+    await db.query(`UPDATE issues SET status = 'ASSIGNED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [
+      issueId
+    ]);
     await db.query(
       `INSERT INTO issue_history (issue_id, actor_id, actor_name, action, previous_status, new_status, notes)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [issueId, req.user.id, req.user.name, 'MANUAL_ASSIGNMENT', previousStatus, 'ASSIGNED', 'Assigned manually by Administrator']
+      [
+        issueId,
+        req.user.id,
+        req.user.name,
+        'MANUAL_ASSIGNMENT',
+        previousStatus,
+        'ASSIGNED',
+        'Assigned manually by Administrator'
+      ]
     );
 
     res.json({ success: true, message: 'Assignment saved successfully.' });

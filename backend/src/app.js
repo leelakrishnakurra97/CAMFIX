@@ -39,35 +39,39 @@ function createApp() {
   }
 
   // Security headers (tightened CSP after removing unused Chart.js CDN)
-  app.use(helmet({
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
-        scriptSrcAttr: ["'unsafe-inline'"],
-        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-        fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-        imgSrc: ["'self'", 'data:', 'blob:'],
-        connectSrc: ["'self'"],
-        mediaSrc: ["'self'", 'blob:'],
-        objectSrc: ["'none'"],
-        frameAncestors: ["'none'"],
-        upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null
-      }
-    },
-    crossOriginEmbedderPolicy: false
-  }));
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
+          scriptSrcAttr: ["'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          connectSrc: ["'self'"],
+          mediaSrc: ["'self'", 'blob:'],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null
+        }
+      },
+      crossOriginEmbedderPolicy: false
+    })
+  );
 
-  app.use(cors({
-    origin(origin, callback) {
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
-      return callback(null, false);
-    },
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-    credentials: false
-  }));
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
+        if (allowedOrigins.includes(origin)) return callback(null, true);
+        return callback(null, false);
+      },
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      credentials: false
+    })
+  );
 
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
@@ -100,7 +104,7 @@ function createApp() {
         status: 'ok',
         db: db.isSQLite() ? 'sqlite' : 'postgresql'
       });
-    } catch (err) {
+    } catch {
       res.status(503).json({
         success: false,
         status: 'error',
@@ -117,12 +121,15 @@ function createApp() {
   });
 
   // Uploaded images & generated QR PNGs live outside frontend/ and are served with nosniff
-  app.use('/uploads', express.static(uploadsDir, {
-    dotfiles: 'deny',
-    setHeaders(res) {
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-    }
-  }));
+  app.use(
+    '/uploads',
+    express.static(uploadsDir, {
+      dotfiles: 'deny',
+      setHeaders(res) {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+      }
+    })
+  );
 
   app.use(express.static(FRONTEND_DIR, { dotfiles: 'deny' }));
 

@@ -94,7 +94,11 @@ function validateText(value, { fieldName = 'Field', required = true, minLength =
     return null;
   }
   if (trimmed.length < minLength) {
-    throw new AppError(`${fieldName} must be at least ${minLength} characters long.`, 400, 'VALIDATION_ERROR');
+    throw new AppError(
+      `${fieldName} must be at least ${minLength} characters long.`,
+      400,
+      'VALIDATION_ERROR'
+    );
   }
   if (trimmed.length > maxLength) {
     throw new AppError(`${fieldName} cannot exceed ${maxLength} characters.`, 400, 'VALIDATION_ERROR');
@@ -116,12 +120,20 @@ function validateEnum(value, allowed, fieldName, { caseInsensitive = false, requ
   if (caseInsensitive) {
     const match = allowed.find((item) => item.toLowerCase() === trimmed.toLowerCase());
     if (!match) {
-      throw new AppError(`Invalid ${fieldName}. Allowed values: ${allowed.join(', ')}.`, 400, 'VALIDATION_ERROR');
+      throw new AppError(
+        `Invalid ${fieldName}. Allowed values: ${allowed.join(', ')}.`,
+        400,
+        'VALIDATION_ERROR'
+      );
     }
     return match;
   }
   if (!allowed.includes(trimmed)) {
-    throw new AppError(`Invalid ${fieldName}. Allowed values: ${allowed.join(', ')}.`, 400, 'VALIDATION_ERROR');
+    throw new AppError(
+      `Invalid ${fieldName}. Allowed values: ${allowed.join(', ')}.`,
+      400,
+      'VALIDATION_ERROR'
+    );
   }
   return trimmed;
 }
@@ -129,7 +141,11 @@ function validateEnum(value, allowed, fieldName, { caseInsensitive = false, requ
 function validateAssetCode(value) {
   const code = validateText(value, { fieldName: 'Asset ID', required: true, minLength: 3, maxLength: 50 });
   if (!ASSET_ID_RE.test(code)) {
-    throw new AppError('Asset ID may only contain letters, numbers, hyphens, and underscores.', 400, 'VALIDATION_ERROR');
+    throw new AppError(
+      'Asset ID may only contain letters, numbers, hyphens, and underscores.',
+      400,
+      'VALIDATION_ERROR'
+    );
   }
   return code;
 }

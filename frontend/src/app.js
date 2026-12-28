@@ -90,11 +90,15 @@ const app = {
       else if (user.role === 'ADMIN' || user.role === 'MAINTENANCE') maintenanceDashboard.render(container);
       else studentDashboard.render(container);
     } else if (viewName === 'student') {
-      if (!user) { homePage.render(container); this.toggleAuthModal(); }
-      else studentDashboard.render(container);
+      if (!user) {
+        homePage.render(container);
+        this.toggleAuthModal();
+      } else studentDashboard.render(container);
     } else if (viewName === 'maintenance' || viewName === 'admin') {
-      if (!user) { homePage.render(container); this.toggleAuthModal(); }
-      else maintenanceDashboard.render(container);
+      if (!user) {
+        homePage.render(container);
+        this.toggleAuthModal();
+      } else maintenanceDashboard.render(container);
     } else if (viewName === 'campus-map') {
       campusMap.render(container);
     }

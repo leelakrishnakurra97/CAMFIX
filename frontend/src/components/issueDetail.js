@@ -28,7 +28,9 @@ const issueDetail = {
       const issue = data.issue;
       const timeline = data.timeline || [];
       const safeStatus = dom.escapeHtml(issue.status.replace(/_/g, ' '));
-      const safeBeforeUrl = dom.isSafeHref(issue.before_image_url) ? dom.escapeHtml(issue.before_image_url) : '';
+      const safeBeforeUrl = dom.isSafeHref(issue.before_image_url)
+        ? dom.escapeHtml(issue.before_image_url)
+        : '';
       const safeAfterUrl = dom.isSafeHref(issue.after_image_url) ? dom.escapeHtml(issue.after_image_url) : '';
 
       content.innerHTML = `
@@ -52,12 +54,16 @@ const issueDetail = {
             <span class="detail-meta-label">Location</span>
             <span class="detail-meta-value">${dom.escapeHtml(issue.building_name)} (${dom.escapeHtml(issue.building_code)}), ${dom.escapeHtml(issue.floor_name)}, Room ${dom.escapeHtml(issue.room_number)}</span>
           </div>
-          ${issue.asset_name ? `
+          ${
+            issue.asset_name
+              ? `
           <div class="detail-meta-item">
             <span class="detail-meta-label">Asset</span>
             <span class="detail-meta-value">${dom.escapeHtml(issue.asset_name)} [${dom.escapeHtml(issue.asset_code)}]</span>
           </div>
-          ` : ''}
+          `
+              : ''
+          }
           <div class="detail-meta-item">
             <span class="detail-meta-label">Assigned Team</span>
             <span class="detail-meta-value">${dom.escapeHtml(issue.assigned_team_name || 'Auto-Assigned Specialty Team')} (${dom.escapeHtml(issue.technician_name || 'Unassigned')})</span>
@@ -77,12 +83,16 @@ const issueDetail = {
             <span class="detail-meta-label">Last Updated</span>
             <span class="detail-meta-value">${issue.updated_at ? new Date(issue.updated_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : new Date(issue.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
           </div>
-          ${issue.resolved_at ? `
+          ${
+            issue.resolved_at
+              ? `
           <div class="detail-meta-item">
             <span class="detail-meta-label">Resolved Date</span>
             <span class="detail-meta-value emerald">${new Date(issue.resolved_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
           </div>
-          ` : ''}
+          `
+              : ''
+          }
         </div>
 
         <div class="form-group">
@@ -94,27 +104,33 @@ const issueDetail = {
           <div class="proof-image-card">
             <label>Before Photo Proof (Student Upload)</label>
             <div class="proof-image-preview">
-              ${safeBeforeUrl ?
-                `<img src="${safeBeforeUrl}" alt="Before photo proof" onerror="this.parentElement.innerHTML='<div class=\\'empty-state compact\\'>Photo preview unavailable</div>'">` :
-                '<div class="empty-state compact">No before image provided</div>'}
+              ${
+                safeBeforeUrl
+                  ? `<img src="${safeBeforeUrl}" alt="Before photo proof" onerror="this.parentElement.innerHTML='<div class=\\'empty-state compact\\'>Photo preview unavailable</div>'">`
+                  : '<div class="empty-state compact">No before image provided</div>'
+              }
             </div>
           </div>
           <div class="proof-image-card">
             <label>After Resolution Proof (Technician Upload)</label>
             <div class="proof-image-preview">
-              ${safeAfterUrl ?
-                (safeAfterUrl.startsWith('https://') ?
-                  `<div class="drive-proof-box">
+              ${
+                safeAfterUrl
+                  ? safeAfterUrl.startsWith('https://')
+                    ? `<div class="drive-proof-box">
                      <strong>External Proof Link Attached</strong>
                      <a href="${safeAfterUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary-info btn-sm">Open Proof Photo</a>
-                   </div>` :
-                  `<img src="${safeAfterUrl}" alt="After resolution photo" onerror="this.parentElement.innerHTML='<div class=\\'empty-state compact\\'>Resolution photo unavailable</div>'">`
-                ) : '<div class="empty-state compact">Pending technician resolution proof</div>'}
+                   </div>`
+                    : `<img src="${safeAfterUrl}" alt="After resolution photo" onerror="this.parentElement.innerHTML='<div class=\\'empty-state compact\\'>Resolution photo unavailable</div>'">`
+                  : '<div class="empty-state compact">Pending technician resolution proof</div>'
+              }
             </div>
           </div>
         </div>
 
-        ${issue.status === 'AWAITING_VERIFICATION' && auth.user.role === 'STUDENT' ? `
+        ${
+          issue.status === 'AWAITING_VERIFICATION' && auth.user.role === 'STUDENT'
+            ? `
           <div class="verification-proof-box">
             <span class="badge badge-success">Action Required</span>
             <h3>Verify Infrastructure Resolution</h3>
@@ -124,9 +140,13 @@ const issueDetail = {
               <button type="button" class="btn btn-danger" style="flex:1;" onclick="studentDashboard.openReopenModal(${issue.id})">Reject and Reopen Issue</button>
             </div>
           </div>
-        ` : ''}
+        `
+            : ''
+        }
 
-        ${(auth.user.role === 'MAINTENANCE' || auth.user.role === 'ADMIN') && issue.status !== 'CLOSED' ? `
+        ${
+          (auth.user.role === 'MAINTENANCE' || auth.user.role === 'ADMIN') && issue.status !== 'CLOSED'
+            ? `
           <div class="glass-panel" style="margin-top:1.25rem; margin-bottom:1.25rem;">
             <div class="panel-header">
               <h3 class="panel-title">Verification and Work Resolution</h3>
@@ -166,12 +186,19 @@ const issueDetail = {
               <button type="submit" class="btn btn-primary" id="techUpdateSubmitBtn">Save Status Update</button>
             </form>
           </div>
-        ` : ''}
+        `
+            : ''
+        }
 
         <div style="margin-top:1.25rem;">
           <h3 style="font-size:1.05rem;">Audit Trail and Status History</h3>
           <div class="timeline">
-            ${timeline.length === 0 ? '<div class="empty-state compact">No history recorded yet.</div>' : timeline.map((t) => `
+            ${
+              timeline.length === 0
+                ? '<div class="empty-state compact">No history recorded yet.</div>'
+                : timeline
+                    .map(
+                      (t) => `
               <div class="timeline-item">
                 <div class="timeline-dot"></div>
                 <div class="timeline-content">
@@ -182,7 +209,10 @@ const issueDetail = {
                   <p class="timeline-note">Actor: <strong>${dom.escapeHtml(t.actor_name || 'System')}</strong>${t.notes ? ` | ${dom.escapeHtml(t.notes)}` : ''}</p>
                 </div>
               </div>
-            `).join('')}
+            `
+                    )
+                    .join('')
+            }
           </div>
         </div>
       `;
@@ -200,7 +230,9 @@ const issueDetail = {
     const status = document.getElementById('techUpdateStatus').value;
     const notes = document.getElementById('techActionNotes').value;
     const imageFile = document.getElementById('techProofImage').files[0];
-    const proofUrl = document.getElementById('techProofUrl') ? document.getElementById('techProofUrl').value.trim() : '';
+    const proofUrl = document.getElementById('techProofUrl')
+      ? document.getElementById('techProofUrl').value.trim()
+      : '';
 
     const formData = new FormData();
     formData.append('status', status);
@@ -214,12 +246,18 @@ const issueDetail = {
     }
 
     try {
-      const { data } = await api.request(`/api/issues/${issueId}/status`, { method: 'PATCH', body: formData });
+      const { data } = await api.request(`/api/issues/${issueId}/status`, {
+        method: 'PATCH',
+        body: formData
+      });
       if (data.success) {
         modal.close('issueDetailModal');
         dom.showToast(data.message || 'Issue status updated', 'success');
         app.checkEmergencyAlerts();
-        if (app.currentView === 'student' || (app.currentView === 'dashboard' && auth.user && auth.user.role === 'STUDENT')) {
+        if (
+          app.currentView === 'student' ||
+          (app.currentView === 'dashboard' && auth.user && auth.user.role === 'STUDENT')
+        ) {
           studentDashboard.loadStudentIssues();
         } else if (document.getElementById('maintIssueGrid')) {
           maintenanceDashboard.loadIssues();
@@ -253,24 +291,30 @@ const issueDetail = {
     try {
       const { data } = await api.request(`/api/issues/${issueId}`);
       if (!data.success) {
-        if (content) content.innerHTML = `<div class="state-box error"><p>${dom.escapeHtml(data.error || 'Could not load issue details.')}</p></div>`;
+        if (content)
+          content.innerHTML = `<div class="state-box error"><p>${dom.escapeHtml(data.error || 'Could not load issue details.')}</p></div>`;
         return;
       }
 
       const issue = data.issue;
       const code = String(issue.issue_code || '').startsWith('#') ? issue.issue_code : `#${issue.issue_code}`;
       const locationLine = `${issue.building_code || 'Building'} (${issue.building_name || ''})`;
-      const floorLine = issue.floor_name || (issue.floor_number !== undefined ? `Floor ${issue.floor_number}` : 'N/A');
+      const floorLine =
+        issue.floor_name || (issue.floor_number !== undefined ? `Floor ${issue.floor_number}` : 'N/A');
       const roomLine = issue.room_number ? `Room ${issue.room_number}` : 'General Area';
-      const assetLine = issue.asset_name ? `${issue.asset_name} ${issue.asset_code ? `[${issue.asset_code}]` : ''}` : 'Not Specified';
+      const assetLine = issue.asset_name
+        ? `${issue.asset_name} ${issue.asset_code ? `[${issue.asset_code}]` : ''}`
+        : 'Not Specified';
       const reporterName = issue.student_name || 'Student';
       const reporterEmail = issue.student_email || 'campus student';
       const deadlineStr = issue.sla_deadline ? new Date(issue.sla_deadline).toLocaleString() : 'Monitored';
-      const photoLink = issue.before_image_url ? `${window.location.origin}${issue.before_image_url}` : 'No photo uploaded';
-      const driveFolder = 'https://drive.google.com/drive/folders/1LlHp7Xu_iHQm5Z3gjb1fmvGwgsYs6By4?usp=drive_link';
+      const photoLink = issue.before_image_url
+        ? `${window.location.origin}${issue.before_image_url}`
+        : 'No photo uploaded';
+      const driveFolder =
+        'https://drive.google.com/drive/folders/1LlHp7Xu_iHQm5Z3gjb1fmvGwgsYs6By4?usp=drive_link';
 
-      const shareText =
-`CAMFIX DISPATCH SLIP
+      const shareText = `CAMFIX DISPATCH SLIP
 Complaint ID: ${code}
 ----------------------------------------
 
@@ -305,19 +349,28 @@ Dispatched by CAMFIX Control Desk`;
       this.currentShareText = shareText;
       if (content) content.innerHTML = `<div class="dispatch-slip-box">${dom.escapeHtml(shareText)}</div>`;
     } catch {
-      if (content) content.innerHTML = '<div class="state-box error"><p>Network error generating dispatch summary.</p></div>';
+      if (content)
+        content.innerHTML =
+          '<div class="state-box error"><p>Network error generating dispatch summary.</p></div>';
     }
   },
 
   shareViaWhatsApp() {
     if (!this.currentShareText) return;
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(this.currentShareText)}`, '_blank', 'noopener,noreferrer');
+    window.open(
+      `https://api.whatsapp.com/send?text=${encodeURIComponent(this.currentShareText)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
     dom.showToast('Opening WhatsApp share window', 'info');
   },
 
   shareViaEmail() {
     if (!this.currentShareText) return;
-    window.open(`mailto:?subject=${encodeURIComponent('CAMFIX Maintenance Dispatch Slip')}&body=${encodeURIComponent(this.currentShareText)}`, '_blank');
+    window.open(
+      `mailto:?subject=${encodeURIComponent('CAMFIX Maintenance Dispatch Slip')}&body=${encodeURIComponent(this.currentShareText)}`,
+      '_blank'
+    );
     dom.showToast('Opening email client', 'info');
   },
 

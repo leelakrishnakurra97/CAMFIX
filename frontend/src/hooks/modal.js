@@ -10,7 +10,9 @@ const modal = {
     if (!el) return;
     this.lastFocusedElement = document.activeElement;
     el.classList.add('show');
-    const focusTarget = el.querySelector('input:not([type="hidden"]), select, textarea, button:not(.modal-close)');
+    const focusTarget = el.querySelector(
+      'input:not([type="hidden"]), select, textarea, button:not(.modal-close)'
+    );
     if (focusTarget) {
       setTimeout(() => focusTarget.focus(), 50);
     }

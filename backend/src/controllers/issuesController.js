@@ -21,15 +21,31 @@ function cleanupFile(file) {
 
 async function submitIssue(req, res, next) {
   try {
-    const category = validateEnum(req.body.category, ALLOWED_CATEGORIES, 'category', { caseInsensitive: true });
-    const severity = validateEnum(req.body.severity, ALLOWED_SEVERITIES, 'severity', { caseInsensitive: true });
-    const description = validateText(req.body.description, { fieldName: 'Description', minLength: 5, maxLength: 2000 });
+    const category = validateEnum(req.body.category, ALLOWED_CATEGORIES, 'category', {
+      caseInsensitive: true
+    });
+    const severity = validateEnum(req.body.severity, ALLOWED_SEVERITIES, 'severity', {
+      caseInsensitive: true
+    });
+    const description = validateText(req.body.description, {
+      fieldName: 'Description',
+      minLength: 5,
+      maxLength: 2000
+    });
     const buildingId = parsePositiveInt(req.body.building_id, 'building_id');
     const floorId = parsePositiveInt(req.body.floor_id, 'floor_id');
     const roomInput = validateText(req.body.room_id, { fieldName: 'Room', minLength: 1, maxLength: 30 });
     const assetId = parseOptionalPositiveInt(req.body.asset_id, 'asset_id');
-    const customAsset = validateText(req.body.custom_asset, { fieldName: 'Asset', required: false, maxLength: 120 });
-    const additionalNotes = validateText(req.body.additional_notes, { fieldName: 'Additional notes', required: false, maxLength: 500 });
+    const customAsset = validateText(req.body.custom_asset, {
+      fieldName: 'Asset',
+      required: false,
+      maxLength: 120
+    });
+    const additionalNotes = validateText(req.body.additional_notes, {
+      fieldName: 'Additional notes',
+      required: false,
+      maxLength: 500
+    });
     const beforeImageUrl = req.file ? `/uploads/${req.file.filename}` : null;
 
     const payload = await createIssue({
@@ -143,7 +159,8 @@ async function getIssue(req, res, next) {
   try {
     const issueId = parsePositiveInt(req.params.id, 'issue id');
 
-    const result = await db.query(`
+    const result = await db.query(
+      `
       SELECT i.*,
              u.name as student_name, u.email as student_email,
              b.code as building_code, b.name as building_name,
@@ -161,7 +178,9 @@ async function getIssue(req, res, next) {
       LEFT JOIN maintenance_teams t ON ass.team_id = t.id
       LEFT JOIN users tech ON ass.technician_id = tech.id
       WHERE i.id = $1
-    `, [issueId]);
+    `,
+      [issueId]
+    );
 
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, error: 'Issue not found.' });
@@ -265,7 +284,15 @@ async function updateStatus(req, res, next) {
     await db.query(
       `INSERT INTO issue_history (issue_id, actor_id, actor_name, action, previous_status, new_status, notes)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [issueId, req.user.id, req.user.name, `STATUS_UPDATE_${nextStatus}`, prevStatus, nextStatus, notes || `Status changed to ${nextStatus}`]
+      [
+        issueId,
+        req.user.id,
+        req.user.name,
+        `STATUS_UPDATE_${nextStatus}`,
+        prevStatus,
+        nextStatus,
+        notes || `Status changed to ${nextStatus}`
+      ]
     );
 
     if (nextStatus === 'AWAITING_VERIFICATION') {
@@ -309,7 +336,9 @@ async function verifyResolution(req, res, next) {
 
     const issue = issueRes.rows[0];
     if (issue.student_id !== req.user.id) {
-      return res.status(403).json({ success: false, error: 'Forbidden: you can only verify your own issues.' });
+      return res
+        .status(403)
+        .json({ success: false, error: 'Forbidden: you can only verify your own issues.' });
     }
 
     if (issue.status !== 'AWAITING_VERIFICATION') {
@@ -320,11 +349,21 @@ async function verifyResolution(req, res, next) {
     }
 
     if (confirmed) {
-      await db.query(`UPDATE issues SET status = 'CLOSED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [issueId]);
+      await db.query(`UPDATE issues SET status = 'CLOSED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [
+        issueId
+      ]);
       await db.query(
         `INSERT INTO issue_history (issue_id, actor_id, actor_name, action, previous_status, new_status, notes)
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [issueId, req.user.id, req.user.name, 'STUDENT_VERIFIED_CLOSED', issue.status, 'CLOSED', 'Student verified resolution and closed the issue.']
+        [
+          issueId,
+          req.user.id,
+          req.user.name,
+          'STUDENT_VERIFIED_CLOSED',
+          issue.status,
+          'CLOSED',
+          'Student verified resolution and closed the issue.'
+        ]
       );
       return res.json({ success: true, status: 'CLOSED', message: 'Issue verified and closed.' });
     }
@@ -342,14 +381,28 @@ async function verifyResolution(req, res, next) {
     await db.query(
       `INSERT INTO issue_history (issue_id, actor_id, actor_name, action, previous_status, new_status, notes)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [issueId, req.user.id, req.user.name, 'STUDENT_REOPENED', issue.status, 'REOPENED', `Student rejected resolution. Reason: ${reopenReason}`]
+      [
+        issueId,
+        req.user.id,
+        req.user.name,
+        'STUDENT_REOPENED',
+        issue.status,
+        'REOPENED',
+        `Student rejected resolution. Reason: ${reopenReason}`
+      ]
     );
 
     const assRes = await db.query('SELECT technician_id FROM assignments WHERE issue_id = $1', [issueId]);
     if (assRes.rows.length > 0 && assRes.rows[0].technician_id) {
       await db.query(
         `INSERT INTO notifications (user_id, title, message, type, issue_id) VALUES ($1, $2, $3, $4, $5)`,
-        [assRes.rows[0].technician_id, `Issue ${issue.issue_code} Reopened`, `Student rejected resolution proof. Reason: ${reopenReason}`, 'WARNING', issueId]
+        [
+          assRes.rows[0].technician_id,
+          `Issue ${issue.issue_code} Reopened`,
+          `Student rejected resolution proof. Reason: ${reopenReason}`,
+          'WARNING',
+          issueId
+        ]
       );
     }
 

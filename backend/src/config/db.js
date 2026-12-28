@@ -95,7 +95,7 @@ async function initDb() {
     } catch (err) {
       await candidatePool.end().catch(() => {});
       if (process.env.REQUIRE_POSTGRES === 'true' || process.env.NODE_ENV === 'production') {
-        throw new Error(`PostgreSQL connection failed: ${err.message}`);
+        throw new Error(`PostgreSQL connection failed: ${err.message}`, { cause: err });
       }
       console.warn('Could not connect to PostgreSQL:', err.message);
       console.warn('Falling back to SQLite for local development.');
@@ -123,9 +123,7 @@ async function initDb() {
 async function query(sql, params = []) {
   if (!useSQLite && pgPool) {
     let paramIndex = 1;
-    const pgSql = transformSqlOutsideQuotes(sql, (chunk) =>
-      chunk.replace(/\?/g, () => `$${paramIndex++}`)
-    );
+    const pgSql = transformSqlOutsideQuotes(sql, (chunk) => chunk.replace(/\?/g, () => `$${paramIndex++}`));
     const result = await pgPool.query(pgSql, params);
     return { rows: result.rows, rowCount: result.rowCount };
   }
@@ -134,9 +132,7 @@ async function query(sql, params = []) {
     const sqliteSql = adaptSqlForSqlite(sql);
     const sqliteParams = adaptParamsForSqlite(params);
     const trimmed = sqliteSql.trim().toUpperCase();
-    const hasReturning = /\bRETURNING\b/i.test(
-      transformSqlOutsideQuotes(sqliteSql, (chunk) => chunk)
-    );
+    const hasReturning = /\bRETURNING\b/i.test(transformSqlOutsideQuotes(sqliteSql, (chunk) => chunk));
 
     if (
       trimmed.startsWith('SELECT') ||

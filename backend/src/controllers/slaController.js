@@ -17,15 +17,24 @@ async function listRules(req, res, next) {
 
 async function upsertRule(req, res, next) {
   try {
-    const category = validateEnum(req.body.category, ALLOWED_CATEGORIES, 'category', { caseInsensitive: true });
-    const severity = validateEnum(req.body.severity, ALLOWED_SEVERITIES, 'severity', { caseInsensitive: true });
-    const resolutionHours = validatePositiveNumber(req.body.resolution_hours, 'resolution_hours', { max: 720 });
-    const warningHours = req.body.warning_hours !== undefined && req.body.warning_hours !== ''
-      ? validatePositiveNumber(req.body.warning_hours, 'warning_hours', { max: 720 })
-      : Math.max(0.25, Number((resolutionHours * 0.25).toFixed(2)));
+    const category = validateEnum(req.body.category, ALLOWED_CATEGORIES, 'category', {
+      caseInsensitive: true
+    });
+    const severity = validateEnum(req.body.severity, ALLOWED_SEVERITIES, 'severity', {
+      caseInsensitive: true
+    });
+    const resolutionHours = validatePositiveNumber(req.body.resolution_hours, 'resolution_hours', {
+      max: 720
+    });
+    const warningHours =
+      req.body.warning_hours !== undefined && req.body.warning_hours !== ''
+        ? validatePositiveNumber(req.body.warning_hours, 'warning_hours', { max: 720 })
+        : Math.max(0.25, Number((resolutionHours * 0.25).toFixed(2)));
 
     if (warningHours >= resolutionHours) {
-      return res.status(400).json({ success: false, error: 'warning_hours must be less than resolution_hours.' });
+      return res
+        .status(400)
+        .json({ success: false, error: 'warning_hours must be less than resolution_hours.' });
     }
 
     const existing = await db.query(
@@ -34,10 +43,11 @@ async function upsertRule(req, res, next) {
     );
 
     if (existing.rows.length > 0) {
-      await db.query(
-        'UPDATE sla_rules SET resolution_hours = $1, warning_hours = $2 WHERE id = $3',
-        [resolutionHours, warningHours, existing.rows[0].id]
-      );
+      await db.query('UPDATE sla_rules SET resolution_hours = $1, warning_hours = $2 WHERE id = $3', [
+        resolutionHours,
+        warningHours,
+        existing.rows[0].id
+      ]);
     } else {
       await db.query(
         'INSERT INTO sla_rules (category, severity, resolution_hours, warning_hours) VALUES ($1, $2, $3, $4)',

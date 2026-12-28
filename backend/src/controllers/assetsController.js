@@ -28,7 +28,8 @@ async function listAssets(req, res, next) {
 async function lookupByQr(req, res, next) {
   try {
     const qrCode = validateText(req.params.qrCode, { fieldName: 'QR code', minLength: 1, maxLength: 100 });
-    const result = await db.query(`
+    const result = await db.query(
+      `
       SELECT a.*, r.id as room_id, r.room_number, r.name as room_name,
              f.id as floor_id, f.floor_number, f.name as floor_name,
              b.id as building_id, b.code as building_code, b.name as building_name
@@ -37,7 +38,9 @@ async function lookupByQr(req, res, next) {
       JOIN floors f ON r.floor_id = f.id
       JOIN buildings b ON f.building_id = b.id
       WHERE a.asset_id = $1 OR a.qr_code_data = $1
-    `, [qrCode]);
+    `,
+      [qrCode]
+    );
 
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, error: 'QR code not found or asset inactive.' });
@@ -69,7 +72,9 @@ async function createAsset(req, res, next) {
   try {
     const assetId = validateAssetCode(req.body.asset_id);
     const name = validateText(req.body.name, { fieldName: 'Asset name', minLength: 2, maxLength: 100 });
-    const category = validateEnum(req.body.category, ALLOWED_CATEGORIES, 'category', { caseInsensitive: true });
+    const category = validateEnum(req.body.category, ALLOWED_CATEGORIES, 'category', {
+      caseInsensitive: true
+    });
     const roomId = parsePositiveInt(req.body.room_id, 'room_id');
 
     const roomCheck = await db.query('SELECT id FROM rooms WHERE id = $1', [roomId]);

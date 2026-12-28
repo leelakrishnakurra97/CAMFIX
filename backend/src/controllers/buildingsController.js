@@ -27,7 +27,11 @@ async function createBuilding(req, res, next) {
   try {
     const code = validateText(req.body.code, { fieldName: 'Building code', minLength: 1, maxLength: 20 });
     const name = validateText(req.body.name, { fieldName: 'Building name', minLength: 2, maxLength: 100 });
-    const description = validateText(req.body.description, { fieldName: 'Description', required: false, maxLength: 500 });
+    const description = validateText(req.body.description, {
+      fieldName: 'Description',
+      required: false,
+      maxLength: 500
+    });
 
     const result = await db.query(
       'INSERT INTO buildings (code, name, description) VALUES ($1, $2, $3) RETURNING *',
@@ -44,7 +48,9 @@ async function createFloor(req, res, next) {
     const buildingId = parsePositiveInt(req.params.id, 'building id');
     const floorNumber = Number(req.body.floor_number);
     if (!Number.isInteger(floorNumber) || floorNumber < -5 || floorNumber > 150) {
-      return res.status(400).json({ success: false, error: 'floor_number must be an integer between -5 and 150.' });
+      return res
+        .status(400)
+        .json({ success: false, error: 'floor_number must be an integer between -5 and 150.' });
     }
     const name = validateText(req.body.name, { fieldName: 'Floor name', minLength: 1, maxLength: 50 });
 
@@ -66,7 +72,11 @@ async function createFloor(req, res, next) {
 async function createRoom(req, res, next) {
   try {
     const floorId = parsePositiveInt(req.params.floorId, 'floor id');
-    const roomNumber = validateText(req.body.room_number, { fieldName: 'Room number', minLength: 1, maxLength: 20 });
+    const roomNumber = validateText(req.body.room_number, {
+      fieldName: 'Room number',
+      minLength: 1,
+      maxLength: 20
+    });
     const name = validateText(req.body.name, { fieldName: 'Room name', minLength: 1, maxLength: 100 });
 
     const floorCheck = await db.query('SELECT id FROM floors WHERE id = $1', [floorId]);

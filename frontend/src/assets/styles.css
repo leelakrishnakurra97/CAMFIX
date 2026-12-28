@@ -95,7 +95,12 @@ body {
 }
 
 /* Typography */
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   font-family: var(--font-heading);
   color: var(--text-main);
   font-weight: 700;
@@ -206,7 +211,10 @@ code {
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
   white-space: nowrap;
 }
 
@@ -245,7 +253,10 @@ code {
   border: 1px solid transparent;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
   white-space: nowrap;
 }
 
@@ -430,7 +441,9 @@ code {
   font-weight: 600;
   padding: 0.45rem 0.75rem;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .bell-btn:hover {
@@ -879,12 +892,24 @@ button.notif-item {
   justify-content: center;
 }
 
-.stat-card.total-card { border-top-color: var(--primary); }
-.stat-card.open-card { border-top-color: var(--accent-amber); }
-.stat-card.critical-card { border-top-color: var(--accent-crimson); }
-.stat-card.verify-card { border-top-color: var(--accent-purple); }
-.stat-card.closed-card { border-top-color: var(--accent-emerald); }
-.stat-card.breached-card { border-top-color: var(--accent-crimson); }
+.stat-card.total-card {
+  border-top-color: var(--primary);
+}
+.stat-card.open-card {
+  border-top-color: var(--accent-amber);
+}
+.stat-card.critical-card {
+  border-top-color: var(--accent-crimson);
+}
+.stat-card.verify-card {
+  border-top-color: var(--accent-purple);
+}
+.stat-card.closed-card {
+  border-top-color: var(--accent-emerald);
+}
+.stat-card.breached-card {
+  border-top-color: var(--accent-crimson);
+}
 
 .stat-info {
   display: flex;
@@ -992,7 +1017,9 @@ button.notif-item {
   font-size: 0.86rem;
   font-weight: 500;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .filter-group select:focus,
@@ -1088,7 +1115,9 @@ button.notif-item {
   gap: 0.85rem;
   position: relative;
   box-shadow: var(--shadow-xs);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .issue-card:hover {
@@ -1290,14 +1319,46 @@ button.notif-item {
   line-height: 1.2;
 }
 
-.status-reported { background-color: #f1f5f9; color: #334155; border-color: #cbd5e1; }
-.status-verified { background-color: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
-.status-assigned { background-color: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
-.status-in_progress { background-color: #fffbeb; color: #b45309; border-color: #fde68a; }
-.status-resolved { background-color: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-.status-awaiting_verification { background-color: #fdf2f8; color: #9d174d; border-color: #fbcfe8; }
-.status-closed { background-color: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
-.status-reopened { background-color: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.status-reported {
+  background-color: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+.status-verified {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+.status-assigned {
+  background-color: #f5f3ff;
+  color: #6d28d9;
+  border-color: #ddd6fe;
+}
+.status-in_progress {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+.status-resolved {
+  background-color: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+.status-awaiting_verification {
+  background-color: #fdf2f8;
+  color: #9d174d;
+  border-color: #fbcfe8;
+}
+.status-closed {
+  background-color: #ecfdf5;
+  color: #065f46;
+  border-color: #a7f3d0;
+}
+.status-reopened {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
 
 /* SLA Tags */
 .sla-tag {
@@ -1311,14 +1372,29 @@ button.notif-item {
   font-variant-numeric: tabular-nums;
 }
 
-.sla-on-track { background-color: var(--accent-emerald-soft); color: var(--accent-emerald); border-color: var(--accent-emerald-border); }
-.sla-approaching { background-color: var(--accent-amber-soft); color: var(--accent-amber); border-color: var(--accent-amber-border); }
-.sla-breached { background-color: var(--accent-crimson-soft); color: var(--accent-crimson); border-color: var(--accent-crimson-border); }
+.sla-on-track {
+  background-color: var(--accent-emerald-soft);
+  color: var(--accent-emerald);
+  border-color: var(--accent-emerald-border);
+}
+.sla-approaching {
+  background-color: var(--accent-amber-soft);
+  color: var(--accent-amber);
+  border-color: var(--accent-amber-border);
+}
+.sla-breached {
+  background-color: var(--accent-crimson-soft);
+  color: var(--accent-crimson);
+  border-color: var(--accent-crimson-border);
+}
 
 /* Severity Select */
 .severity-select {
   font-weight: 600;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .severity-select.severity-low {
@@ -1490,7 +1566,10 @@ button.notif-item {
   font-weight: 600;
   cursor: pointer;
   z-index: 10;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .modal-close:hover {
@@ -1610,7 +1689,9 @@ button.notif-item {
   cursor: pointer;
   margin-bottom: -1px;
   white-space: nowrap;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .auth-tab:hover {
@@ -1667,7 +1748,9 @@ button.notif-item {
   font-size: 0.9rem;
   font-weight: 400;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .form-group input::placeholder,
@@ -1689,7 +1772,7 @@ button.notif-item {
   cursor: not-allowed;
 }
 
-.form-group input[type="file"] {
+.form-group input[type='file'] {
   padding: 0.5rem 0.65rem;
   font-size: 0.84rem;
   background-color: var(--bg-subtle);
@@ -1761,7 +1844,9 @@ button.notif-item {
   padding: 0.65rem 0.75rem;
   cursor: pointer;
   font-size: 0.8rem;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .qr-sample-item:hover {
@@ -2093,9 +2178,15 @@ button.notif-item {
   display: inline-block;
 }
 
-.legend-swatch.clean { background-color: var(--accent-emerald); }
-.legend-swatch.warning { background-color: var(--accent-amber); }
-.legend-swatch.critical { background-color: var(--accent-crimson); }
+.legend-swatch.clean {
+  background-color: var(--accent-emerald);
+}
+.legend-swatch.warning {
+  background-color: var(--accent-amber);
+}
+.legend-swatch.critical {
+  background-color: var(--accent-crimson);
+}
 
 /* Toast Notifications */
 .toast-container {
@@ -2138,16 +2229,37 @@ button.notif-item {
   margin-top: 0.05rem;
 }
 
-.toast.success { border-left-color: var(--accent-emerald); }
-.toast.success .toast-label { background-color: var(--accent-emerald-soft); color: var(--accent-emerald); }
-.toast.error { border-left-color: var(--accent-crimson); }
-.toast.error .toast-label { background-color: var(--accent-crimson-soft); color: var(--accent-crimson); }
-.toast.warning { border-left-color: var(--accent-amber); }
-.toast.warning .toast-label { background-color: var(--accent-amber-soft); color: var(--accent-amber); }
+.toast.success {
+  border-left-color: var(--accent-emerald);
+}
+.toast.success .toast-label {
+  background-color: var(--accent-emerald-soft);
+  color: var(--accent-emerald);
+}
+.toast.error {
+  border-left-color: var(--accent-crimson);
+}
+.toast.error .toast-label {
+  background-color: var(--accent-crimson-soft);
+  color: var(--accent-crimson);
+}
+.toast.warning {
+  border-left-color: var(--accent-amber);
+}
+.toast.warning .toast-label {
+  background-color: var(--accent-amber-soft);
+  color: var(--accent-amber);
+}
 
 @keyframes slideInRight {
-  from { transform: translateX(24px); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
 }
 
 /* Footer */

@@ -70,7 +70,9 @@ const adminDashboard = {
       }
 
       if (data.assets.length > 0) {
-        grid.innerHTML = data.assets.map((a) => `
+        grid.innerHTML = data.assets
+          .map(
+            (a) => `
           <div class="issue-card">
             <div class="issue-card-header">
               <strong class="issue-code">${app.escapeHtml(a.asset_id)}</strong>
@@ -90,11 +92,13 @@ const adminDashboard = {
               ${isAdmin ? `<button type="button" class="btn btn-outline-sm" onclick="adminDashboard.toggleAssetStatus(${a.id}, ${!a.is_active})">${a.is_active ? 'Disable' : 'Enable'}</button>` : ''}
             </div>
           </div>
-        `).join('');
+        `
+          )
+          .join('');
       } else {
         grid.innerHTML = '<div class="empty-state">No campus assets registered yet.</div>';
       }
-    } catch (err) {
+    } catch {
       const grid = document.getElementById('adminAssetGrid');
       if (grid) {
         grid.innerHTML = `<div class="state-box error"><p>Network error loading campus assets.</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderQrManager(document.getElementById('adminTabContent'))">Retry</button></div>`;
@@ -114,7 +118,7 @@ const adminDashboard = {
       } else {
         app.showToast(data.error || 'Failed to update asset status', 'error');
       }
-    } catch (err) {
+    } catch {
       app.showToast('Network error updating asset status', 'error');
     }
   },
@@ -146,17 +150,20 @@ const adminDashboard = {
           data.buildings.forEach((b) => {
             (b.floors || []).forEach((f) => {
               (f.rooms || []).forEach((r) => {
-                options.push(`<option value="${r.id}">${app.escapeHtml(b.code)} | ${app.escapeHtml(f.name)} | Room ${app.escapeHtml(r.room_number)}</option>`);
+                options.push(
+                  `<option value="${r.id}">${app.escapeHtml(b.code)} | ${app.escapeHtml(f.name)} | Room ${app.escapeHtml(r.room_number)}</option>`
+                );
               });
             });
           });
-          roomSelect.innerHTML = options.length > 0
-            ? '<option value="">Select Room</option>' + options.join('')
-            : '<option value="">No rooms available</option>';
+          roomSelect.innerHTML =
+            options.length > 0
+              ? '<option value="">Select Room</option>' + options.join('')
+              : '<option value="">No rooms available</option>';
         } else {
           roomSelect.innerHTML = '<option value="">Failed to load rooms</option>';
         }
-      } catch (err) {
+      } catch {
         roomSelect.innerHTML = '<option value="">Failed to load rooms</option>';
       }
     }
@@ -198,7 +205,7 @@ const adminDashboard = {
       } else {
         this.showCreateAssetError(data.error || 'Failed to create asset.');
       }
-    } catch (err) {
+    } catch {
       this.showCreateAssetError('Network error creating asset.');
     } finally {
       if (submitBtn) {
@@ -242,14 +249,18 @@ const adminDashboard = {
                 </tr>
               </thead>
               <tbody>
-                ${data.rules.map((r) => `
+                ${data.rules
+                  .map(
+                    (r) => `
                   <tr>
                     <td><strong>${app.escapeHtml(r.category)}</strong></td>
                     <td><span class="badge badge-${app.escapeHtml(r.severity.toLowerCase())}">${app.escapeHtml(r.severity)}</span></td>
                     <td><strong>${r.resolution_hours} Hours</strong></td>
                     <td style="color:var(--text-sub);">${r.warning_hours} Hours</td>
                   </tr>
-                `).join('')}
+                `
+                  )
+                  .join('')}
               </tbody>
             </table>
           </div>
@@ -257,7 +268,7 @@ const adminDashboard = {
       } else {
         table.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Failed to load SLA rules.')}</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderSlaManager(document.getElementById('adminTabContent'))">Retry</button></div>`;
       }
-    } catch (err) {
+    } catch {
       const table = document.getElementById('slaRulesTable');
       if (table) {
         table.innerHTML = `<div class="state-box error"><p>Network error loading SLA rules.</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderSlaManager(document.getElementById('adminTabContent'))">Retry</button></div>`;
@@ -300,14 +311,18 @@ const adminDashboard = {
                 </tr>
               </thead>
               <tbody>
-                ${data.users.map((u) => `
+                ${data.users
+                  .map(
+                    (u) => `
                   <tr>
                     <td><strong>${app.escapeHtml(u.name)}</strong></td>
                     ${showEmail ? `<td style="color:var(--text-muted);">${app.escapeHtml(u.email)}</td>` : ''}
                     <td><span class="badge ${u.role === 'ADMIN' ? 'badge-critical' : u.role === 'MAINTENANCE' ? 'badge-primary' : 'badge-low'}">${app.escapeHtml(u.role)}</span></td>
                     <td>${app.escapeHtml(u.team_name || 'Unassigned')}</td>
                   </tr>
-                `).join('')}
+                `
+                  )
+                  .join('')}
               </tbody>
             </table>
           </div>
@@ -315,7 +330,7 @@ const adminDashboard = {
       } else {
         table.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Failed to load users roster.')}</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderUserManager(document.getElementById('adminTabContent'))">Retry</button></div>`;
       }
-    } catch (err) {
+    } catch {
       const table = document.getElementById('usersTable');
       if (table) {
         table.innerHTML = `<div class="state-box error"><p>Network error loading users roster.</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderUserManager(document.getElementById('adminTabContent'))">Retry</button></div>`;

@@ -12,19 +12,24 @@ async function autoAssignTeam(category) {
     const teams = await db.query('SELECT * FROM maintenance_teams');
     const catLower = (category || '').toLowerCase();
 
-    let matchedTeam = teams.rows.find(t => t.category_specialty.toLowerCase() === catLower);
+    let matchedTeam = teams.rows.find((t) => t.category_specialty.toLowerCase() === catLower);
 
     if (!matchedTeam) {
       if (catLower.includes('electric') || catLower.includes('light')) {
-        matchedTeam = teams.rows.find(t => t.name.includes('Electrical'));
+        matchedTeam = teams.rows.find((t) => t.name.includes('Electrical'));
       } else if (catLower.includes('plumb') || catLower.includes('water') || catLower.includes('washroom')) {
-        matchedTeam = teams.rows.find(t => t.name.includes('Plumbing'));
+        matchedTeam = teams.rows.find((t) => t.name.includes('Plumbing'));
       } else if (catLower.includes('hvac') || catLower.includes('ac') || catLower.includes('fan')) {
-        matchedTeam = teams.rows.find(t => t.name.includes('HVAC'));
-      } else if (catLower.includes('projector') || catLower.includes('it') || catLower.includes('network') || catLower.includes('av')) {
-        matchedTeam = teams.rows.find(t => t.name.includes('IT'));
+        matchedTeam = teams.rows.find((t) => t.name.includes('HVAC'));
+      } else if (
+        catLower.includes('projector') ||
+        catLower.includes('it') ||
+        catLower.includes('network') ||
+        catLower.includes('av')
+      ) {
+        matchedTeam = teams.rows.find((t) => t.name.includes('IT'));
       } else {
-        matchedTeam = teams.rows.find(t => t.name.includes('Facilities')) || teams.rows[0];
+        matchedTeam = teams.rows.find((t) => t.name.includes('Facilities')) || teams.rows[0];
       }
     }
 

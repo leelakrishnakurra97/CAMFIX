@@ -1,0 +1,7 @@
+node_modules
+package-lock.json
+backend/uploads
+backend/database/*.sqlite
+backend/database/*.sqlite-*
+docs/screenshots
+frontend/src/assets/*.jpg

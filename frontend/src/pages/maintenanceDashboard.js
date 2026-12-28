@@ -52,11 +52,12 @@ const maintenanceDashboard = {
       btn.classList.remove('active');
       btn.setAttribute('aria-selected', 'false');
     });
-    const activeBtn = tabName === 'workload'
-      ? document.getElementById('maintTabWorkload')
-      : tabName === 'campus-map'
-        ? document.getElementById('maintTabMap')
-        : document.getElementById('maintTabAnalytics');
+    const activeBtn =
+      tabName === 'workload'
+        ? document.getElementById('maintTabWorkload')
+        : tabName === 'campus-map'
+          ? document.getElementById('maintTabMap')
+          : document.getElementById('maintTabAnalytics');
     if (activeBtn) {
       activeBtn.classList.add('active');
       activeBtn.setAttribute('aria-selected', 'true');
@@ -155,9 +156,10 @@ const maintenanceDashboard = {
       } else if (grid) {
         grid.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Failed to load dispatch queue.')}</p><button type="button" class="btn btn-outline-sm" onclick="maintenanceDashboard.loadIssues()">Retry</button></div>`;
       }
-    } catch (err) {
+    } catch {
       if (grid) {
-        grid.innerHTML = '<div class="state-box error"><p>Network error loading dispatch queue.</p><button type="button" class="btn btn-outline-sm" onclick="maintenanceDashboard.loadIssues()">Retry</button></div>';
+        grid.innerHTML =
+          '<div class="state-box error"><p>Network error loading dispatch queue.</p><button type="button" class="btn btn-outline-sm" onclick="maintenanceDashboard.loadIssues()">Retry</button></div>';
       }
     }
   },
@@ -165,7 +167,9 @@ const maintenanceDashboard = {
   renderKpis(issues) {
     const assigned = issues.filter((i) => i.status !== 'CLOSED').length;
     const critical = issues.filter((i) => i.priority === 'CRITICAL' && i.status !== 'CLOSED').length;
-    const dueSoon = issues.filter((i) => i.sla_status === 'APPROACHING DEADLINE' && i.status !== 'CLOSED').length;
+    const dueSoon = issues.filter(
+      (i) => i.sla_status === 'APPROACHING DEADLINE' && i.status !== 'CLOSED'
+    ).length;
     const breached = issues.filter((i) => i.sla_status === 'BREACHED' && i.status !== 'CLOSED').length;
 
     const assignedEl = document.getElementById('techAssigned');
@@ -196,11 +200,14 @@ const maintenanceDashboard = {
     if (priority) filtered = filtered.filter((i) => i.priority === priority);
     if (sla) filtered = filtered.filter((i) => i.sla_status === sla);
     if (search) {
-      filtered = filtered.filter((i) =>
-        (i.issue_code || '').toLowerCase().includes(search) ||
-        (i.description || '').toLowerCase().includes(search) ||
-        (i.building_code || '').toLowerCase().includes(search) ||
-        String(i.room_number || '').toLowerCase().includes(search)
+      filtered = filtered.filter(
+        (i) =>
+          (i.issue_code || '').toLowerCase().includes(search) ||
+          (i.description || '').toLowerCase().includes(search) ||
+          (i.building_code || '').toLowerCase().includes(search) ||
+          String(i.room_number || '')
+            .toLowerCase()
+            .includes(search)
       );
     }
 
@@ -216,12 +223,13 @@ const maintenanceDashboard = {
       return;
     }
 
-    grid.innerHTML = issues.map((i) => {
-      let slaClass = 'sla-on-track';
-      if (i.sla_status === 'BREACHED') slaClass = 'sla-breached';
-      else if (i.sla_status === 'APPROACHING DEADLINE') slaClass = 'sla-approaching';
+    grid.innerHTML = issues
+      .map((i) => {
+        let slaClass = 'sla-on-track';
+        if (i.sla_status === 'BREACHED') slaClass = 'sla-breached';
+        else if (i.sla_status === 'APPROACHING DEADLINE') slaClass = 'sla-approaching';
 
-      return `
+        return `
         <div class="issue-card ${i.priority === 'CRITICAL' ? 'critical-border' : ''}">
           <div class="issue-card-header">
             <span class="issue-code">${app.escapeHtml(i.issue_code)}</span>
@@ -252,19 +260,27 @@ const maintenanceDashboard = {
               <span>SLA Deadline</span>
               <strong>${i.sla_deadline ? new Date(i.sla_deadline).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'Monitored'}</strong>
             </div>
-            ${i.updated_at ? `
+            ${
+              i.updated_at
+                ? `
             <div class="process-date-row">
               <span>Last Step</span>
               <strong>${new Date(i.updated_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong>
             </div>
-            ` : ''}
+            `
+                : ''
+            }
           </div>
 
-          ${i.reopen_count > 0 ? `
+          ${
+            i.reopen_count > 0
+              ? `
             <div class="reopen-notice">
               Reopened by student (${i.reopen_count}x). Reason: ${app.escapeHtml(i.reopen_reason || 'N/A')}
             </div>
-          ` : ''}
+          `
+              : ''
+          }
 
           <div class="issue-card-actions">
             <div class="issue-card-action-row">
@@ -277,7 +293,8 @@ const maintenanceDashboard = {
           </div>
         </div>
       `;
-    }).join('');
+      })
+      .join('');
   },
 
   renderActionButtons(issue) {
@@ -308,7 +325,7 @@ const maintenanceDashboard = {
       } else {
         app.showToast(data.error || 'Failed to update status', 'error');
       }
-    } catch (err) {
+    } catch {
       app.showToast('Network error updating task', 'error');
     }
   },

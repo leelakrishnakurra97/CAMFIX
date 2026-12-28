@@ -64,13 +64,17 @@ const notifications = {
         return;
       }
 
-      list.innerHTML = data.notifications.map((n) => `
+      list.innerHTML = data.notifications
+        .map(
+          (n) => `
         <button type="button" class="notif-item ${n.is_read ? '' : 'unread'}" onclick="notifications.onItemClick(${n.id}, ${n.issue_id || 'null'})">
           <span class="notif-title">${dom.escapeHtml(n.title)}</span>
           <span class="notif-msg">${dom.escapeHtml(n.message)}</span>
           <span class="notif-time">${new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
         </button>
-      `).join('');
+      `
+        )
+        .join('');
     } catch {
       list.innerHTML = '<div class="state-box error"><p>Network error loading notifications.</p></div>';
     }

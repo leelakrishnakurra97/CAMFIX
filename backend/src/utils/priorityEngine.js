@@ -3,9 +3,24 @@
  */
 
 const SAFETY_KEYWORDS = [
-  'wire', 'spark', 'fire', 'smoke', 'electric shock', 'hazard', 'leak',
-  'flood', 'elevator', 'trap', 'blocked exit', 'emergency', 'gas', 'glass',
-  'collapse', 'exposed', 'short circuit', 'danger'
+  'wire',
+  'spark',
+  'fire',
+  'smoke',
+  'electric shock',
+  'hazard',
+  'leak',
+  'flood',
+  'elevator',
+  'trap',
+  'blocked exit',
+  'emergency',
+  'gas',
+  'glass',
+  'collapse',
+  'exposed',
+  'short circuit',
+  'danger'
 ];
 
 function calculatePriority(category, severity, description = '') {
@@ -13,20 +28,28 @@ function calculatePriority(category, severity, description = '') {
   const catLower = (category || '').toLowerCase();
   const sevUpper = (severity || 'MEDIUM').toUpperCase();
 
-  let priority = 'MEDIUM';
-  let reason = '';
+  let priority;
+  let reason;
 
-  const matchedSafety = SAFETY_KEYWORDS.filter(kw => descLower.includes(kw));
+  const matchedSafety = SAFETY_KEYWORDS.filter((kw) => descLower.includes(kw));
 
   if (matchedSafety.length > 0 || sevUpper === 'CRITICAL' || catLower === 'safety') {
     priority = 'CRITICAL';
-    const kwText = matchedSafety.length > 0 ? `Safety keywords detected: "${matchedSafety.join(', ')}"` : 'Emergency safety classification';
+    const kwText =
+      matchedSafety.length > 0
+        ? `Safety keywords detected: "${matchedSafety.join(', ')}"`
+        : 'Emergency safety classification';
     reason = `CRITICAL priority assigned: ${kwText}. Immediate hazard response required.`;
     return { priority, reason };
   }
 
   if (sevUpper === 'HIGH') {
-    if (catLower === 'electrical' || catLower === 'plumbing' || catLower === 'hvac' || catLower === 'washroom') {
+    if (
+      catLower === 'electrical' ||
+      catLower === 'plumbing' ||
+      catLower === 'hvac' ||
+      catLower === 'washroom'
+    ) {
       priority = 'HIGH';
       reason = `HIGH priority assigned: Critical facility category (${category}) with high operational impact.`;
     } else if (catLower === 'projector/av' || catLower === 'it/network') {
