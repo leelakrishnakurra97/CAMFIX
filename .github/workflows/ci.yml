@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "chore/**", "feat/**", "fix/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-sqlite:
+    name: Syntax check & tests (SQLite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  test-postgres:
+    name: Integration tests (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: camfix
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: camfix_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U camfix -d camfix_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://camfix:ci_test_password@127.0.0.1:5432/camfix_test
+
+  docker-build:
+    name: Verify Docker image builds
+    runs-on: ubuntu-latest
+    needs: [test-sqlite]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t camfix:ci .

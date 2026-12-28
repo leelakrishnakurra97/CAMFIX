@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PGUSER:-camfix}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-camfix_local_dev_pw}
+      POSTGRES_DB: ${PGDATABASE:-camfix_db}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-camfix} -d ${PGDATABASE:-camfix_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (min 32 chars) in .env before running docker compose}
+      REQUIRE_POSTGRES: "true"
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: ${PGUSER:-camfix}
+      PGPASSWORD: ${PGPASSWORD:-camfix_local_dev_pw}
+      PGDATABASE: ${PGDATABASE:-camfix_db}
+      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+    volumes:
+      - uploads:/app/public/uploads
+
+volumes:
+  pgdata:
+  uploads:
