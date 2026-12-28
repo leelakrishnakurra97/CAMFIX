@@ -47,7 +47,7 @@ const studentDashboard = {
         </div>
 
         <div class="issue-grid" id="studentIssueGrid">
-          <div class="empty-state">Loading your reports...</div>
+          <div class="state-box loading"><p>Loading your reports...</p></div>
         </div>
       </div>
     `;
@@ -57,8 +57,11 @@ const studentDashboard = {
   },
 
   async loadBuildings() {
+    if (!auth.token) return;
     try {
-      const res = await fetch('/api/buildings');
+      const res = await fetch('/api/buildings', {
+        headers: { 'Authorization': `Bearer ${auth.token}` }
+      });
       const data = await res.json();
       if (data.success) {
         this.buildingsData = data.buildings;
@@ -109,6 +112,18 @@ const studentDashboard = {
     elem.className = `severity-select severity-${val}`;
   },
 
+  showReportError(message) {
+    const el = document.getElementById('reportFormError');
+    if (!el) return;
+    if (!message) {
+      el.textContent = '';
+      el.style.display = 'none';
+      return;
+    }
+    el.textContent = message;
+    el.style.display = 'block';
+  },
+
   async openReportModal() {
     if (!auth.token) {
       app.showToast('Please sign in to report an issue', 'warning');
@@ -119,6 +134,7 @@ const studentDashboard = {
       await this.loadBuildings();
     }
     this.selectedQrAsset = null;
+    this.showReportError('');
     document.getElementById('qrAutoPopulatedBanner').style.display = 'none';
     document.getElementById('issueReportForm').reset();
     document.getElementById('imagePreviewBox').style.display = 'none';
@@ -192,7 +208,9 @@ const studentDashboard = {
   async submitReport(e) {
     e.preventDefault();
     if (!auth.token) return;
+    this.showReportError('');
 
+    const submitBtn = document.getElementById('reportSubmitBtn');
     const category = document.getElementById('repCategory').value;
     const severity = document.getElementById('repSeverity').value;
     const description = document.getElementById('repDescription').value;
@@ -209,14 +227,13 @@ const studentDashboard = {
     formData.append('building_id', building_id);
     formData.append('floor_id', floor_id);
     formData.append('room_id', room_input);
-    if (asset_input) {
-      formData.append('custom_asset', asset_input);
-    }
-    if (this.selectedQrAsset) {
-      formData.append('asset_id', this.selectedQrAsset.id);
-    }
-    if (imageFile) {
-      formData.append('image', imageFile);
+    if (asset_input) formData.append('custom_asset', asset_input);
+    if (this.selectedQrAsset) formData.append('asset_id', this.selectedQrAsset.id);
+    if (imageFile) formData.append('image', imageFile);
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
     }
 
     try {
@@ -239,18 +256,27 @@ const studentDashboard = {
         app.checkEmergencyAlerts();
         this.loadStudentIssues();
       } else {
-        app.showToast(data.error || 'Failed to submit report', 'error');
+        this.showReportError(data.error || 'Failed to submit report.');
       }
     } catch (err) {
-      app.showToast('Network error while submitting issue', 'error');
+      this.showReportError('Network error while submitting issue. Please try again.');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Report';
+      }
     }
   },
 
   async loadStudentIssues() {
     if (!auth.token) return;
+    const grid = document.getElementById('studentIssueGrid');
+    if (grid) {
+      grid.innerHTML = '<div class="state-box loading"><p>Loading your reports...</p></div>';
+    }
 
     try {
-      const res = await fetch(`/api/issues?student_id=${auth.user.id}`, {
+      const res = await fetch('/api/issues', {
         headers: { 'Authorization': `Bearer ${auth.token}` }
       });
       const data = await res.json();
@@ -259,9 +285,13 @@ const studentDashboard = {
         this.renderKpis(data.issues);
         this.renderVerificationAlerts(data.issues);
         this.renderIssueGrid(data.issues);
+      } else if (grid) {
+        grid.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Could not load your reports.')}</p><button type="button" class="btn btn-outline-sm" onclick="studentDashboard.loadStudentIssues()">Retry</button></div>`;
       }
     } catch (err) {
-      console.error('Failed to load student issues:', err);
+      if (grid) {
+        grid.innerHTML = '<div class="state-box error"><p>Network error loading your reports.</p><button type="button" class="btn btn-outline-sm" onclick="studentDashboard.loadStudentIssues()">Retry</button></div>';
+      }
     }
   },
 
@@ -305,16 +335,23 @@ const studentDashboard = {
     `).join('');
   },
 
+  handleCardKeydown(event, issueId) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      app.viewIssueDetail(issueId);
+    }
+  },
+
   renderIssueGrid(issues) {
     const grid = document.getElementById('studentIssueGrid');
     if (!grid) return;
     if (issues.length === 0) {
-      grid.innerHTML = '<div class="empty-state">You have not submitted any issue reports yet.</div>';
+      grid.innerHTML = '<div class="empty-state">You have not submitted any issue reports yet. Click "Report New Issue" to submit one.</div>';
       return;
     }
 
     grid.innerHTML = issues.map((i) => `
-      <div class="issue-card clickable ${i.priority === 'CRITICAL' ? 'critical-border' : ''}" onclick="app.viewIssueDetail(${i.id})">
+      <div class="issue-card clickable ${i.priority === 'CRITICAL' ? 'critical-border' : ''}" role="button" tabindex="0" onclick="app.viewIssueDetail(${i.id})" onkeydown="studentDashboard.handleCardKeydown(event, ${i.id})" aria-label="View issue ${app.escapeHtml(i.issue_code)}">
         <div class="issue-card-header">
           <span class="issue-code">${app.escapeHtml(i.issue_code)}</span>
           <span class="status-badge status-${app.escapeHtml(i.status.toLowerCase())}">${app.escapeHtml(i.status.replace(/_/g, ' '))}</span>
@@ -352,13 +389,51 @@ const studentDashboard = {
     `).join('');
   },
 
-  async verifyResolution(issueId, confirmed) {
-    let reopenReason = '';
-    if (!confirmed) {
-      reopenReason = prompt('Please specify why the resolution was unsatisfactory:');
-      if (!reopenReason) return;
+  openReopenModal(issueId) {
+    const idInput = document.getElementById('reopenIssueId');
+    const reasonInput = document.getElementById('reopenReasonInput');
+    const errEl = document.getElementById('reopenFormError');
+    if (idInput) idInput.value = String(issueId);
+    if (reasonInput) reasonInput.value = '';
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.style.display = 'none';
+    }
+    app.closeModal('issueDetailModal');
+    app.openModal('reopenIssueModal');
+  },
+
+  async submitReopenReason(e) {
+    e.preventDefault();
+    const issueId = parseInt(document.getElementById('reopenIssueId').value, 10);
+    const reason = document.getElementById('reopenReasonInput').value.trim();
+    const errEl = document.getElementById('reopenFormError');
+    const submitBtn = document.getElementById('reopenSubmitBtn');
+
+    if (reason.length < 3) {
+      if (errEl) {
+        errEl.textContent = 'Please provide at least 3 characters explaining why the issue is incomplete.';
+        errEl.style.display = 'block';
+      }
+      return;
     }
 
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Reopening...';
+    }
+
+    try {
+      await this.verifyResolution(issueId, false, reason, errEl);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Reopen Issue';
+      }
+    }
+  },
+
+  async verifyResolution(issueId, confirmed, reopenReason = '', errorEl = null) {
     try {
       const res = await fetch(`/api/issues/${issueId}/verify`, {
         method: 'POST',
@@ -372,14 +447,23 @@ const studentDashboard = {
 
       if (data.success) {
         app.closeModal('issueDetailModal');
+        app.closeModal('reopenIssueModal');
         app.showToast(data.message, confirmed ? 'success' : 'warning');
         app.checkEmergencyAlerts();
         this.loadStudentIssues();
+      } else if (errorEl) {
+        errorEl.textContent = data.error || 'Verification failed.';
+        errorEl.style.display = 'block';
       } else {
         app.showToast(data.error || 'Verification failed', 'error');
       }
     } catch (err) {
-      app.showToast('Error recording verification choice', 'error');
+      if (errorEl) {
+        errorEl.textContent = 'Network error recording verification choice.';
+        errorEl.style.display = 'block';
+      } else {
+        app.showToast('Error recording verification choice', 'error');
+      }
     }
   }
 };

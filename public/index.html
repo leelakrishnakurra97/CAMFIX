@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CAMFIX - Campus Maintenance Platform</title>
-  <meta name="description" content="CAMFIX: Enterprise Smart Campus Infrastructure Issue Reporting, SLA Monitoring, QR Asset Tracking, and Resolution Verification Platform.">
+  <meta name="description" content="CAMFIX: Smart Campus Infrastructure Issue Reporting, SLA Monitoring, QR Asset Tracking, and Resolution Verification Platform.">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,17 +15,22 @@
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
+  <a href="#mainContainer" class="skip-link">Skip to main content</a>
+
+  <div id="demoModeBanner" class="demo-banner" role="status" style="display: none;">
+    Demo environment - Do not enter real information.
+  </div>
 
   <header class="app-header">
     <div class="header-container">
-      <div class="brand" onclick="app.navigate('dashboard')">
-        <div class="brand-text">
+      <button type="button" class="brand brand-btn" onclick="app.navigate('dashboard')" aria-label="CAMFIX Home">
+        <span class="brand-text">
           <span class="logo-name">CAMFIX</span>
           <span class="logo-tagline">Campus Maintenance Platform</span>
-        </div>
-      </div>
+        </span>
+      </button>
 
-      <nav class="main-nav" id="mainNav">
+      <nav class="main-nav" id="mainNav" aria-label="Primary navigation">
         <!-- Navigation links populated dynamically by role -->
       </nav>
 
@@ -35,11 +40,11 @@
         </button>
 
         <div class="notification-bell-wrap" id="notificationWrap" style="display: none;">
-          <button type="button" class="bell-btn" onclick="app.toggleNotifications()" aria-label="Notifications">
+          <button type="button" class="bell-btn" id="bellToggleBtn" onclick="app.toggleNotifications()" aria-label="Notifications" aria-expanded="false" aria-controls="notificationDropdown">
             <span>Alerts</span>
             <span class="bell-badge" id="bellBadge" style="display: none;">0</span>
           </button>
-          <div class="notification-dropdown" id="notificationDropdown">
+          <div class="notification-dropdown" id="notificationDropdown" role="region" aria-label="Notifications list">
             <div class="dropdown-header">
               <span>Notifications</span>
               <button type="button" class="dropdown-link" onclick="app.markAllNotificationsRead()">Mark all read</button>
@@ -61,97 +66,94 @@
     </div>
   </header>
 
-  <div id="emergencyBanner" class="emergency-banner" style="display: none;">
+  <div id="emergencyBanner" class="emergency-banner" role="alert" style="display: none;">
     <div class="emergency-content">
       <span class="emergency-text" id="emergencyBannerText">Critical safety alert active.</span>
       <button type="button" class="btn btn-danger-sm" onclick="app.viewCriticalIssue()">View Critical Issue</button>
     </div>
   </div>
 
-  <main class="app-main" id="mainContainer">
+  <main class="app-main" id="mainContainer" tabindex="-1">
     <!-- Dynamic SPA Views loaded here -->
   </main>
 
   <footer class="app-footer">
     <div class="footer-container">
       <p><strong>CAMFIX</strong> - Campus Resolution Platform. Copyright 2026.</p>
-      <p>Report. Resolve. Verify.</p>
+      <p id="footerStatusText">Report. Resolve. Verify.</p>
     </div>
   </footer>
 
   <!-- 1. Authentication Modal -->
-  <div class="modal-overlay" id="authModal">
+  <div class="modal-overlay" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="modal-card">
-      <button type="button" class="modal-close" onclick="app.closeModal('authModal')">Close</button>
-      <div class="auth-tabs" id="authTabs">
-        <button type="button" class="auth-tab active" id="tabLogin" onclick="app.switchAuthTab('login')">Sign In</button>
-        <button type="button" class="auth-tab" id="tabRegister" onclick="app.switchAuthTab('register')">Register</button>
+      <button type="button" class="modal-close" onclick="app.closeModal('authModal')" aria-label="Close sign in dialog">Close</button>
+      <div class="auth-tabs" id="authTabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tabLogin" role="tab" aria-selected="true" onclick="app.switchAuthTab('login')">Sign In</button>
+        <button type="button" class="auth-tab" id="tabRegister" role="tab" aria-selected="false" onclick="app.switchAuthTab('register')">Register</button>
       </div>
 
       <form id="loginForm" class="auth-form" onsubmit="auth.handleLogin(event)">
-        <h2>Sign In to CAMFIX</h2>
+        <h2 id="authModalTitle">Sign In to CAMFIX</h2>
+        <div id="loginError" class="form-alert" role="alert" style="display: none;"></div>
         <div class="form-group">
           <label for="loginEmail">Email Address</label>
-          <input type="email" id="loginEmail" placeholder="student@campus.edu" required>
+          <input type="email" id="loginEmail" placeholder="you@campus.edu" autocomplete="email" required>
         </div>
         <div class="form-group">
           <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" value="password123" required>
+          <input type="password" id="loginPassword" placeholder="Enter your password" autocomplete="current-password" required>
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+        <button type="submit" class="btn btn-primary btn-block" id="loginSubmitBtn">Sign In</button>
 
-        <div class="credentials-box">
-          <span class="credentials-heading">Demo Accounts</span>
+        <div class="credentials-box" id="demoCredentialsBox" style="display: none;">
+          <span class="credentials-heading">Demo Mode Accounts</span>
           <div class="credential-row">
             <div class="credential-meta">
               <strong>Student Account</strong>
-              <span class="credential-detail"><code>student@campus.edu</code> password: <code>password123</code></span>
+              <span class="credential-detail"><code>student@campus.edu</code> (use DEMO_USER_PASSWORD)</span>
             </div>
-            <button type="button" class="btn btn-outline-sm" onclick="auth.quickLogin('student@campus.edu')">Use Student</button>
+            <button type="button" class="btn btn-outline-sm" onclick="auth.prefillDemoEmail('student@campus.edu')">Fill Email</button>
           </div>
           <div class="credential-row">
             <div class="credential-meta">
-              <strong>IT Tech and Control Desk</strong>
-              <span class="credential-detail"><code>tech.it@campus.edu</code> password: <code>password123</code></span>
+              <strong>IT Tech Account</strong>
+              <span class="credential-detail"><code>tech.it@campus.edu</code> (use DEMO_USER_PASSWORD)</span>
             </div>
-            <button type="button" class="btn btn-outline-sm" onclick="auth.quickLogin('tech.it@campus.edu')">Use IT Tech</button>
+            <button type="button" class="btn btn-outline-sm" onclick="auth.prefillDemoEmail('tech.it@campus.edu')">Fill Email</button>
           </div>
+          <p class="demo-disclaimer-note">Do not enter real information in this demo environment.</p>
         </div>
       </form>
 
       <form id="registerForm" class="auth-form" style="display: none;" onsubmit="auth.handleRegister(event)">
-        <h2>Create Account</h2>
+        <h2>Create Student Account</h2>
+        <div id="registerError" class="form-alert" role="alert" style="display: none;"></div>
         <div class="form-group">
           <label for="regName">Full Name</label>
-          <input type="text" id="regName" placeholder="Alex Rivera" required>
+          <input type="text" id="regName" placeholder="Alex Rivera" autocomplete="name" required>
         </div>
         <div class="form-group">
           <label for="regEmail">Email Address</label>
-          <input type="email" id="regEmail" placeholder="alex@campus.edu" required>
+          <input type="email" id="regEmail" placeholder="alex@campus.edu" autocomplete="email" required>
         </div>
         <div class="form-group">
-          <label for="regPassword">Password</label>
-          <input type="password" id="regPassword" placeholder="Enter password" required>
+          <label for="regPassword">Password (minimum 8 characters)</label>
+          <input type="password" id="regPassword" placeholder="Create a strong password" minlength="8" autocomplete="new-password" required>
         </div>
-        <div class="form-group">
-          <label for="regRole">Role</label>
-          <select id="regRole">
-            <option value="STUDENT">Student</option>
-            <option value="MAINTENANCE">IT Maintenance Technician</option>
-          </select>
-        </div>
-        <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+        <p class="text-sub" style="margin-bottom: 1rem;">Public registration creates a Student account. Staff and Admin accounts are created by an administrator.</p>
+        <button type="submit" class="btn btn-primary btn-block" id="registerSubmitBtn">Create Account</button>
       </form>
     </div>
   </div>
 
   <!-- 2. QR Code Scanner Modal -->
-  <div class="modal-overlay" id="qrScannerModal">
+  <div class="modal-overlay" id="qrScannerModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
     <div class="modal-card modal-lg">
-      <button type="button" class="modal-close" onclick="qrScanner.stopCamera(); app.closeModal('qrScannerModal');">Close</button>
+      <button type="button" class="modal-close" onclick="qrScanner.stopCamera(); app.closeModal('qrScannerModal');" aria-label="Close QR scanner dialog">Close</button>
       <div class="modal-header">
         <span class="badge badge-primary">Asset Lookup</span>
-        <h2>Asset QR Code Scanner</h2>
+        <h2 id="qrModalTitle">Asset QR Code Scanner</h2>
         <p>Scan an asset QR code to automatically fill building, floor, room, and asset details.</p>
       </div>
 
@@ -184,17 +186,19 @@
   </div>
 
   <!-- 3. New Issue Report Modal -->
-  <div class="modal-overlay" id="reportIssueModal">
+  <div class="modal-overlay" id="reportIssueModal" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
     <div class="modal-card modal-lg">
-      <button type="button" class="modal-close" onclick="app.closeModal('reportIssueModal')">Close</button>
+      <button type="button" class="modal-close" onclick="app.closeModal('reportIssueModal')" aria-label="Close report issue dialog">Close</button>
 
       <div class="modal-header">
         <span class="badge badge-primary">New Report</span>
-        <h2>Report Campus Infrastructure Issue</h2>
+        <h2 id="reportModalTitle">Report Campus Infrastructure Issue</h2>
         <p>Provide accurate location and fault details to route this issue to the right team.</p>
       </div>
 
       <form id="issueReportForm" onsubmit="studentDashboard.submitReport(event)">
+        <div id="reportFormError" class="form-alert" role="alert" style="display: none;"></div>
+
         <div id="qrAutoPopulatedBanner" class="qr-success-banner" style="display: none;">
           <div>
             <strong>Asset Identified from QR Code</strong>
@@ -220,12 +224,12 @@
 
           <div class="form-group">
             <label for="repRoom">Room <span class="required-tag">Required</span></label>
-            <input type="text" id="repRoom" placeholder="Example: 305, 102, Lab A" required disabled>
+            <input type="text" id="repRoom" placeholder="Example: 305, 102, Lab A" maxlength="30" required disabled>
           </div>
 
           <div class="form-group">
             <label for="repAsset">Asset (Optional)</label>
-            <input type="text" id="repAsset" placeholder="Asset name or ID">
+            <input type="text" id="repAsset" placeholder="Asset name or ID" maxlength="120">
           </div>
 
           <div class="form-group">
@@ -257,12 +261,12 @@
 
         <div class="form-group">
           <label for="repDescription">Issue Description <span class="required-tag">Required</span></label>
-          <textarea id="repDescription" rows="4" placeholder="Describe the problem clearly, including symptoms and exact location inside the room." required></textarea>
+          <textarea id="repDescription" rows="4" minlength="5" maxlength="2000" placeholder="Describe the problem clearly, including symptoms and exact location inside the room." required></textarea>
         </div>
 
         <div class="form-group">
-          <label for="repImage">Photo Proof (Recommended)</label>
-          <input type="file" id="repImage" accept="image/*" onchange="studentDashboard.previewImage(event)">
+          <label for="repImage">Photo Proof (JPEG, PNG, or WEBP, max 5MB)</label>
+          <input type="file" id="repImage" accept="image/jpeg,image/png,image/webp" onchange="studentDashboard.previewImage(event)">
           <div id="imagePreviewBox" class="image-preview-box" style="display: none;">
             <img id="imagePreviewImg" src="" alt="Selected photo preview">
           </div>
@@ -270,16 +274,16 @@
 
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="app.closeModal('reportIssueModal')">Cancel</button>
-          <button type="submit" class="btn btn-primary">Submit Report</button>
+          <button type="submit" class="btn btn-primary" id="reportSubmitBtn">Submit Report</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- 4. Issue Detail and Timeline Modal -->
-  <div class="modal-overlay" id="issueDetailModal">
+  <div class="modal-overlay" id="issueDetailModal" role="dialog" aria-modal="true" aria-label="Issue details">
     <div class="modal-card modal-lg">
-      <button type="button" class="modal-close" onclick="app.closeModal('issueDetailModal')">Close</button>
+      <button type="button" class="modal-close" onclick="app.closeModal('issueDetailModal')" aria-label="Close issue detail dialog">Close</button>
       <div id="issueDetailContent">
         <!-- Populated dynamically by JS -->
       </div>
@@ -287,13 +291,13 @@
   </div>
 
   <!-- 5. Share Complaint Details Modal -->
-  <div class="modal-overlay" id="shareComplaintModal">
+  <div class="modal-overlay" id="shareComplaintModal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
     <div class="modal-card modal-md">
-      <button type="button" class="modal-close" onclick="app.closeModal('shareComplaintModal')">Close</button>
+      <button type="button" class="modal-close" onclick="app.closeModal('shareComplaintModal')" aria-label="Close share dialog">Close</button>
 
       <div class="modal-header">
         <span class="badge badge-primary">Dispatch Slip</span>
-        <h2>Share Complaint Details</h2>
+        <h2 id="shareModalTitle">Share Complaint Details</h2>
         <p>Send complete complaint details directly to electricians, mechanics, or maintenance staff.</p>
       </div>
 
@@ -310,25 +314,26 @@
   </div>
 
   <!-- 6. Create Asset Modal (Admin) -->
-  <div class="modal-overlay" id="createAssetModal">
+  <div class="modal-overlay" id="createAssetModal" role="dialog" aria-modal="true" aria-labelledby="createAssetTitle">
     <div class="modal-card modal-md">
-      <button type="button" class="modal-close" onclick="app.closeModal('createAssetModal')">Close</button>
+      <button type="button" class="modal-close" onclick="app.closeModal('createAssetModal')" aria-label="Close register asset dialog">Close</button>
 
       <div class="modal-header">
         <span class="badge badge-primary">Asset Registry</span>
-        <h2>Register New Campus Asset</h2>
+        <h2 id="createAssetTitle">Register New Campus Asset</h2>
         <p>Creates the asset record and generates a downloadable QR code label.</p>
       </div>
 
       <form id="createAssetForm" onsubmit="adminDashboard.handleCreateAssetSubmit(event)">
+        <div id="createAssetError" class="form-alert" role="alert" style="display: none;"></div>
         <div class="form-grid">
           <div class="form-group">
             <label for="newAssetId">Asset ID <span class="required-tag">Required</span></label>
-            <input type="text" id="newAssetId" placeholder="Example: AB2-305-P02" required>
+            <input type="text" id="newAssetId" placeholder="Example: AB2-305-P02" pattern="[A-Za-z0-9_-]{3,50}" required>
           </div>
           <div class="form-group">
             <label for="newAssetName">Asset Name <span class="required-tag">Required</span></label>
-            <input type="text" id="newAssetName" placeholder="Example: Overhead Projector 2" required>
+            <input type="text" id="newAssetName" placeholder="Example: Overhead Projector 2" maxlength="100" required>
           </div>
           <div class="form-group">
             <label for="newAssetCategory">Category <span class="required-tag">Required</span></label>
@@ -351,14 +356,40 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" onclick="app.closeModal('createAssetModal')">Cancel</button>
-          <button type="submit" class="btn btn-primary">Create Asset and QR</button>
+          <button type="submit" class="btn btn-primary" id="createAssetSubmitBtn">Create Asset and QR</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 7. Reopen Issue Modal (Student verification rejection) -->
+  <div class="modal-overlay" id="reopenIssueModal" role="dialog" aria-modal="true" aria-labelledby="reopenModalTitle">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" onclick="app.closeModal('reopenIssueModal')" aria-label="Close reopen issue dialog">Close</button>
+
+      <div class="modal-header">
+        <span class="badge badge-critical">Reopen Issue</span>
+        <h2 id="reopenModalTitle">Reject Resolution and Reopen</h2>
+        <p>Explain why the repair is incomplete so the maintenance team can follow up.</p>
+      </div>
+
+      <form id="reopenIssueForm" onsubmit="studentDashboard.submitReopenReason(event)">
+        <div id="reopenFormError" class="form-alert" role="alert" style="display: none;"></div>
+        <input type="hidden" id="reopenIssueId">
+        <div class="form-group">
+          <label for="reopenReasonInput">Reason for reopening <span class="required-tag">Required</span></label>
+          <textarea id="reopenReasonInput" rows="3" minlength="3" maxlength="500" placeholder="Example: The projector still shuts down after two minutes." required></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="app.closeModal('reopenIssueModal')">Cancel</button>
+          <button type="submit" class="btn btn-danger" id="reopenSubmitBtn">Reopen Issue</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- Toast Notification Container -->
-  <div class="toast-container" id="toastContainer"></div>
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 
   <script src="/js/auth.js"></script>
   <script src="/js/qrScanner.js"></script>

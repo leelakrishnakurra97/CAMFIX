@@ -9,6 +9,11 @@ const qrScanner = {
   isScanning: false,
 
   async openScanner() {
+    if (!auth.token) {
+      app.showToast('Please sign in to scan asset QR codes', 'warning');
+      app.toggleAuthModal();
+      return;
+    }
     app.openModal('qrScannerModal');
     this.renderSampleQrs();
     setTimeout(() => {
@@ -92,25 +97,32 @@ const qrScanner = {
   async renderSampleQrs() {
     const grid = document.getElementById('sampleQrGrid');
     if (!grid) return;
-    grid.innerHTML = '<div class="empty-state compact">Loading campus assets...</div>';
+    grid.innerHTML = '<div class="state-box loading"><p>Loading campus assets...</p></div>';
 
     try {
-      const res = await fetch('/api/assets');
+      const res = await fetch('/api/assets', {
+        headers: { 'Authorization': `Bearer ${auth.token}` }
+      });
       const data = await res.json();
 
-      if (data.success && data.assets.length > 0) {
+      if (!data.success) {
+        grid.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Failed to load assets.')}</p><button type="button" class="btn btn-outline-sm" onclick="qrScanner.renderSampleQrs()">Retry</button></div>`;
+        return;
+      }
+
+      if (data.assets.length > 0) {
         grid.innerHTML = data.assets.map((a) => `
-          <div class="qr-sample-item" onclick="qrScanner.selectQr('${app.escapeHtml(a.asset_id)}')">
+          <button type="button" class="qr-sample-item" onclick="qrScanner.selectQr('${app.escapeHtml(a.asset_id)}')">
             <strong>${app.escapeHtml(a.asset_id)}</strong>
             <div>${app.escapeHtml(a.name)}</div>
             <small class="text-sub">${app.escapeHtml(a.building_code)} | Room ${app.escapeHtml(a.room_number)}</small>
-          </div>
+          </button>
         `).join('');
       } else {
         grid.innerHTML = '<div class="empty-state compact">No active asset QRs found</div>';
       }
     } catch (err) {
-      grid.innerHTML = '<div class="empty-state compact">Failed to load asset QRs</div>';
+      grid.innerHTML = '<div class="state-box error"><p>Network error loading assets.</p><button type="button" class="btn btn-outline-sm" onclick="qrScanner.renderSampleQrs()">Retry</button></div>';
     }
   },
 
@@ -134,7 +146,9 @@ const qrScanner = {
 
   async processQrScan(qrCode) {
     try {
-      const res = await fetch(`/api/assets/qr/${encodeURIComponent(qrCode)}`);
+      const res = await fetch(`/api/assets/qr/${encodeURIComponent(qrCode)}`, {
+        headers: { 'Authorization': `Bearer ${auth.token}` }
+      });
       const data = await res.json();
 
       if (data.success) {

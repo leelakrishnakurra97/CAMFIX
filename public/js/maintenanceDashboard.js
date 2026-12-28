@@ -21,10 +21,10 @@ const maintenanceDashboard = {
         </div>
       </div>
 
-      <div class="auth-tabs" id="maintSubTabs">
-        <button type="button" class="auth-tab ${this.activeTab === 'workload' ? 'active' : ''}" id="maintTabWorkload" onclick="maintenanceDashboard.switchTab('workload')">Workload and Dispatch Queue</button>
-        <button type="button" class="auth-tab ${this.activeTab === 'campus-map' ? 'active' : ''}" id="maintTabMap" onclick="maintenanceDashboard.switchTab('campus-map')">Campus Distribution Map</button>
-        <button type="button" class="auth-tab ${this.activeTab === 'analytics' ? 'active' : ''}" id="maintTabAnalytics" onclick="maintenanceDashboard.switchTab('analytics')">Facility and SLA Controls</button>
+      <div class="auth-tabs" id="maintSubTabs" role="tablist">
+        <button type="button" class="auth-tab ${this.activeTab === 'workload' ? 'active' : ''}" id="maintTabWorkload" role="tab" aria-selected="${this.activeTab === 'workload'}" onclick="maintenanceDashboard.switchTab('workload')">Workload and Dispatch Queue</button>
+        <button type="button" class="auth-tab ${this.activeTab === 'campus-map' ? 'active' : ''}" id="maintTabMap" role="tab" aria-selected="${this.activeTab === 'campus-map'}" onclick="maintenanceDashboard.switchTab('campus-map')">Campus Distribution Map</button>
+        <button type="button" class="auth-tab ${this.activeTab === 'analytics' ? 'active' : ''}" id="maintTabAnalytics" role="tab" aria-selected="${this.activeTab === 'analytics'}" onclick="maintenanceDashboard.switchTab('analytics')">Facility and SLA Controls</button>
       </div>
 
       <div id="maintTabContent"></div>
@@ -48,10 +48,19 @@ const maintenanceDashboard = {
     const content = document.getElementById('maintTabContent');
     if (!content) return;
 
-    document.querySelectorAll('#maintSubTabs .auth-tab').forEach((btn) => btn.classList.remove('active'));
-    if (tabName === 'workload' && document.getElementById('maintTabWorkload')) document.getElementById('maintTabWorkload').classList.add('active');
-    if (tabName === 'campus-map' && document.getElementById('maintTabMap')) document.getElementById('maintTabMap').classList.add('active');
-    if (tabName === 'analytics' && document.getElementById('maintTabAnalytics')) document.getElementById('maintTabAnalytics').classList.add('active');
+    document.querySelectorAll('#maintSubTabs .auth-tab').forEach((btn) => {
+      btn.classList.remove('active');
+      btn.setAttribute('aria-selected', 'false');
+    });
+    const activeBtn = tabName === 'workload'
+      ? document.getElementById('maintTabWorkload')
+      : tabName === 'campus-map'
+        ? document.getElementById('maintTabMap')
+        : document.getElementById('maintTabAnalytics');
+    if (activeBtn) {
+      activeBtn.classList.add('active');
+      activeBtn.setAttribute('aria-selected', 'true');
+    }
 
     if (tabName === 'workload') {
       content.innerHTML = `
@@ -116,7 +125,7 @@ const maintenanceDashboard = {
           </div>
 
           <div class="issue-grid" id="maintIssueGrid">
-            <div class="empty-state">Loading workload queue...</div>
+            <div class="state-box loading"><p>Loading workload queue...</p></div>
           </div>
         </div>
       `;
@@ -131,6 +140,10 @@ const maintenanceDashboard = {
 
   async loadIssues() {
     if (!auth.token) return;
+    const grid = document.getElementById('maintIssueGrid');
+    if (grid) {
+      grid.innerHTML = '<div class="state-box loading"><p>Loading workload queue...</p></div>';
+    }
 
     try {
       const res = await fetch('/api/issues', {
@@ -142,9 +155,13 @@ const maintenanceDashboard = {
         this.currentIssues = data.issues;
         this.renderKpis(data.issues);
         this.applyFilters();
+      } else if (grid) {
+        grid.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Failed to load dispatch queue.')}</p><button type="button" class="btn btn-outline-sm" onclick="maintenanceDashboard.loadIssues()">Retry</button></div>`;
       }
     } catch (err) {
-      console.error('Failed to load maintenance issues:', err);
+      if (grid) {
+        grid.innerHTML = '<div class="state-box error"><p>Network error loading dispatch queue.</p><button type="button" class="btn btn-outline-sm" onclick="maintenanceDashboard.loadIssues()">Retry</button></div>';
+      }
     }
   },
 

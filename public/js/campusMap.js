@@ -20,7 +20,7 @@ const campusMap = {
         </div>
 
         <div class="campus-map-grid" id="campusMapGrid">
-          <div class="empty-state">Loading campus map...</div>
+          <div class="state-box loading"><p>Loading campus map...</p></div>
         </div>
       </div>
     `;
@@ -29,20 +29,29 @@ const campusMap = {
   },
 
   async loadMap() {
+    const grid = document.getElementById('campusMapGrid');
+    if (!grid) return;
+
+    if (!auth.token) {
+      grid.innerHTML = '<div class="empty-state">Sign in to view campus distribution data.</div>';
+      return;
+    }
+
+    grid.innerHTML = '<div class="state-box loading"><p>Loading campus map...</p></div>';
+
     try {
       const res = await fetch('/api/analytics/campus-map', {
-        headers: auth.token ? { 'Authorization': `Bearer ${auth.token}` } : {}
+        headers: { 'Authorization': `Bearer ${auth.token}` }
       });
       const data = await res.json();
 
       if (data.success) {
         this.renderMapGrid(data.campusMap);
       } else {
-        const grid = document.getElementById('campusMapGrid');
-        if (grid) grid.innerHTML = `<div class="empty-state">${app.escapeHtml(data.error || 'Sign in to view campus distribution data.')}</div>`;
+        grid.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Failed to load campus distribution data.')}</p><button type="button" class="btn btn-outline-sm" onclick="campusMap.loadMap()">Retry</button></div>`;
       }
     } catch (err) {
-      console.error('Failed to load campus map:', err);
+      grid.innerHTML = '<div class="state-box error"><p>Network error loading campus map.</p><button type="button" class="btn btn-outline-sm" onclick="campusMap.loadMap()">Retry</button></div>';
     }
   },
 
@@ -63,6 +72,8 @@ const campusMap = {
       if (hasCritical) cardClass += ' has-critical';
       else if (hasIssues) cardClass += ' has-issues';
 
+      const floorsWithRooms = b.floors.filter((f) => f.rooms && f.rooms.length > 0);
+
       return `
         <div class="${cardClass}">
           <div class="map-building-head">
@@ -74,24 +85,26 @@ const campusMap = {
 
           <p class="text-sub" style="font-size:0.82rem;">${app.escapeHtml(b.description || '')}</p>
 
-          ${b.floors.map((f) => `
-            <div class="map-floor-row">
-              <span class="map-floor-label">${app.escapeHtml(f.name)}</span>
-              <div class="map-room-pills">
-                ${f.rooms.map((r) => {
-                  let pillClass = 'clean';
-                  if (r.has_critical) pillClass = 'critical';
-                  else if (r.issue_count > 0) pillClass = 'warning';
+          ${floorsWithRooms.length === 0
+            ? '<div class="empty-state compact" style="margin-top:0.5rem;">No rooms registered yet.</div>'
+            : floorsWithRooms.map((f) => `
+              <div class="map-floor-row">
+                <span class="map-floor-label">${app.escapeHtml(f.name)}</span>
+                <div class="map-room-pills">
+                  ${f.rooms.map((r) => {
+                    let pillClass = 'clean';
+                    if (r.has_critical) pillClass = 'critical';
+                    else if (r.issue_count > 0) pillClass = 'warning';
 
-                  return `
-                    <span class="room-pill ${pillClass}" title="${r.issue_count} active issue(s) in ${app.escapeHtml(r.name)}">
-                      Room ${app.escapeHtml(r.room_number)}${r.issue_count > 0 ? ` (${r.issue_count})` : ''}
-                    </span>
-                  `;
-                }).join('')}
+                    return `
+                      <span class="room-pill ${pillClass}" title="${r.issue_count} active issue(s) in ${app.escapeHtml(r.name)}">
+                        Room ${app.escapeHtml(r.room_number)}${r.issue_count > 0 ? ` (${r.issue_count})` : ''}
+                      </span>
+                    `;
+                  }).join('')}
+                </div>
               </div>
-            </div>
-          `).join('')}
+            `).join('')}
         </div>
       `;
     }).join('');

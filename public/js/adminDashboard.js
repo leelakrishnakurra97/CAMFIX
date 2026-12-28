@@ -9,11 +9,11 @@ const adminDashboard = {
 
   async render(container) {
     container.innerHTML = `
-      <div class="auth-tabs" id="adminSubTabs">
-        <button type="button" class="auth-tab ${this.activeTab === 'qr-manager' ? 'active' : ''}" data-tab="qr-manager" onclick="adminDashboard.switchTab('qr-manager')">Asset and QR Manager</button>
-        <button type="button" class="auth-tab ${this.activeTab === 'sla-manager' ? 'active' : ''}" data-tab="sla-manager" onclick="adminDashboard.switchTab('sla-manager')">SLA Rules Config</button>
-        <button type="button" class="auth-tab ${this.activeTab === 'user-manager' ? 'active' : ''}" data-tab="user-manager" onclick="adminDashboard.switchTab('user-manager')">Users and Teams</button>
-        <button type="button" class="auth-tab ${this.activeTab === 'campus-map' ? 'active' : ''}" data-tab="campus-map" onclick="adminDashboard.switchTab('campus-map')">Campus Distribution Map</button>
+      <div class="auth-tabs" id="adminSubTabs" role="tablist">
+        <button type="button" class="auth-tab ${this.activeTab === 'qr-manager' ? 'active' : ''}" role="tab" aria-selected="${this.activeTab === 'qr-manager'}" data-tab="qr-manager" onclick="adminDashboard.switchTab('qr-manager')">Asset and QR Manager</button>
+        <button type="button" class="auth-tab ${this.activeTab === 'sla-manager' ? 'active' : ''}" role="tab" aria-selected="${this.activeTab === 'sla-manager'}" data-tab="sla-manager" onclick="adminDashboard.switchTab('sla-manager')">SLA Rules Config</button>
+        <button type="button" class="auth-tab ${this.activeTab === 'user-manager' ? 'active' : ''}" role="tab" aria-selected="${this.activeTab === 'user-manager'}" data-tab="user-manager" onclick="adminDashboard.switchTab('user-manager')">Users and Teams</button>
+        <button type="button" class="auth-tab ${this.activeTab === 'campus-map' ? 'active' : ''}" role="tab" aria-selected="${this.activeTab === 'campus-map'}" data-tab="campus-map" onclick="adminDashboard.switchTab('campus-map')">Campus Distribution Map</button>
       </div>
 
       <div id="adminTabContent"></div>
@@ -26,7 +26,9 @@ const adminDashboard = {
     this.activeTab = tabName;
 
     document.querySelectorAll('#adminSubTabs .auth-tab').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
+      const isSelected = btn.getAttribute('data-tab') === tabName;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
     });
 
     const content = document.getElementById('adminTabContent');
@@ -44,26 +46,34 @@ const adminDashboard = {
   },
 
   async renderQrManager(container) {
+    const isAdmin = auth.user && auth.user.role === 'ADMIN';
     container.innerHTML = `
       <div class="glass-panel">
         <div class="panel-header">
           <h2 class="panel-title">Asset and QR Code Management</h2>
-          <button type="button" class="btn btn-primary btn-sm" onclick="adminDashboard.openCreateAssetModal()">Create New Asset and QR</button>
+          ${isAdmin ? '<button type="button" class="btn btn-primary btn-sm" onclick="adminDashboard.openCreateAssetModal()">Create New Asset and QR</button>' : ''}
         </div>
 
         <div class="issue-grid" id="adminAssetGrid">
-          <div class="empty-state">Loading campus assets...</div>
+          <div class="state-box loading"><p>Loading campus assets...</p></div>
         </div>
       </div>
     `;
 
     try {
-      const res = await fetch('/api/assets');
+      const res = await fetch('/api/assets', {
+        headers: { 'Authorization': `Bearer ${auth.token}` }
+      });
       const data = await res.json();
       const grid = document.getElementById('adminAssetGrid');
       if (!grid) return;
 
-      if (data.success && data.assets.length > 0) {
+      if (!data.success) {
+        grid.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Failed to load campus assets.')}</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderQrManager(document.getElementById('adminTabContent'))">Retry</button></div>`;
+        return;
+      }
+
+      if (data.assets.length > 0) {
         grid.innerHTML = data.assets.map((a) => `
           <div class="issue-card">
             <div class="issue-card-header">
@@ -80,8 +90,8 @@ const adminDashboard = {
             </div>
             <div class="issue-card-action-row">
               <a href="/uploads/qrcodes/${encodeURIComponent(a.asset_id)}.png" download="${app.escapeHtml(a.asset_id)}.png" class="btn btn-outline-sm">Download QR</a>
-              <button type="button" class="btn btn-outline-sm" onclick="window.open('/uploads/qrcodes/${encodeURIComponent(a.asset_id)}.png', '_blank')">Print</button>
-              <button type="button" class="btn btn-outline-sm" onclick="adminDashboard.toggleAssetStatus(${a.id}, ${!a.is_active})">${a.is_active ? 'Disable' : 'Enable'}</button>
+              <button type="button" class="btn btn-outline-sm" onclick="window.open('/uploads/qrcodes/${encodeURIComponent(a.asset_id)}.png', '_blank', 'noopener,noreferrer')">Print</button>
+              ${isAdmin ? `<button type="button" class="btn btn-outline-sm" onclick="adminDashboard.toggleAssetStatus(${a.id}, ${!a.is_active})">${a.is_active ? 'Disable' : 'Enable'}</button>` : ''}
             </div>
           </div>
         `).join('');
@@ -89,7 +99,10 @@ const adminDashboard = {
         grid.innerHTML = '<div class="empty-state">No campus assets registered yet.</div>';
       }
     } catch (err) {
-      console.error('Failed to load assets:', err);
+      const grid = document.getElementById('adminAssetGrid');
+      if (grid) {
+        grid.innerHTML = `<div class="state-box error"><p>Network error loading campus assets.</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderQrManager(document.getElementById('adminTabContent'))">Retry</button></div>`;
+      }
     }
   },
 
@@ -108,19 +121,34 @@ const adminDashboard = {
         app.showToast(data.error || 'Failed to update asset status', 'error');
       }
     } catch (err) {
-      app.showToast('Failed to update asset status', 'error');
+      app.showToast('Network error updating asset status', 'error');
     }
+  },
+
+  showCreateAssetError(message) {
+    const el = document.getElementById('createAssetError');
+    if (!el) return;
+    if (!message) {
+      el.textContent = '';
+      el.style.display = 'none';
+      return;
+    }
+    el.textContent = message;
+    el.style.display = 'block';
   },
 
   async openCreateAssetModal() {
     const form = document.getElementById('createAssetForm');
     if (form) form.reset();
+    this.showCreateAssetError('');
 
     const roomSelect = document.getElementById('newAssetRoom');
     if (roomSelect) {
       roomSelect.innerHTML = '<option value="">Loading rooms...</option>';
       try {
-        const res = await fetch('/api/buildings');
+        const res = await fetch('/api/buildings', {
+          headers: { 'Authorization': `Bearer ${auth.token}` }
+        });
         const data = await res.json();
         if (data.success && data.buildings) {
           const options = [];
@@ -133,10 +161,12 @@ const adminDashboard = {
           });
           roomSelect.innerHTML = options.length > 0
             ? '<option value="">Select Room</option>' + options.join('')
-            : '<option value="1">Default Room (ID 1)</option>';
+            : '<option value="">No rooms available</option>';
+        } else {
+          roomSelect.innerHTML = '<option value="">Failed to load rooms</option>';
         }
       } catch (err) {
-        roomSelect.innerHTML = '<option value="1">Default Room (ID 1)</option>';
+        roomSelect.innerHTML = '<option value="">Failed to load rooms</option>';
       }
     }
 
@@ -145,13 +175,14 @@ const adminDashboard = {
 
   async handleCreateAssetSubmit(e) {
     e.preventDefault();
+    this.showCreateAssetError('');
     const asset_id = document.getElementById('newAssetId').value.trim();
     const name = document.getElementById('newAssetName').value.trim();
     const category = document.getElementById('newAssetCategory').value;
     const room_id = parseInt(document.getElementById('newAssetRoom').value, 10);
 
     if (!asset_id || !name || !category || !room_id) {
-      app.showToast('All fields are required', 'warning');
+      this.showCreateAssetError('All fields are required.');
       return;
     }
 
@@ -159,6 +190,11 @@ const adminDashboard = {
   },
 
   async createAsset(asset_id, name, category, room_id) {
+    const submitBtn = document.getElementById('createAssetSubmitBtn');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Creating...';
+    }
     try {
       const res = await fetch('/api/assets', {
         method: 'POST',
@@ -171,10 +207,15 @@ const adminDashboard = {
         app.showToast(`Asset ${asset_id} created with QR code`, 'success');
         this.renderQrManager(document.getElementById('adminTabContent'));
       } else {
-        app.showToast(data.error || 'Failed to create asset', 'error');
+        this.showCreateAssetError(data.error || 'Failed to create asset.');
       }
     } catch (err) {
-      app.showToast('Network error creating asset', 'error');
+      this.showCreateAssetError('Network error creating asset.');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Create Asset and QR';
+      }
     }
   },
 
@@ -185,7 +226,7 @@ const adminDashboard = {
           <h2 class="panel-title">SLA Configuration and Target Rules</h2>
         </div>
         <div id="slaRulesTable">
-          <div class="empty-state">Loading SLA rules...</div>
+          <div class="state-box loading"><p>Loading SLA rules...</p></div>
         </div>
       </div>
     `;
@@ -199,6 +240,10 @@ const adminDashboard = {
       if (!table) return;
 
       if (data.success && data.rules) {
+        if (data.rules.length === 0) {
+          table.innerHTML = '<div class="empty-state">No SLA rules configured.</div>';
+          return;
+        }
         table.innerHTML = `
           <div class="table-wrapper">
             <table class="data-table">
@@ -224,10 +269,13 @@ const adminDashboard = {
           </div>
         `;
       } else {
-        table.innerHTML = `<div class="empty-state" style="color:var(--accent-crimson);">Failed to load SLA rules.</div>`;
+        table.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Failed to load SLA rules.')}</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderSlaManager(document.getElementById('adminTabContent'))">Retry</button></div>`;
       }
     } catch (err) {
-      console.error('Failed to load SLA rules:', err);
+      const table = document.getElementById('slaRulesTable');
+      if (table) {
+        table.innerHTML = `<div class="state-box error"><p>Network error loading SLA rules.</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderSlaManager(document.getElementById('adminTabContent'))">Retry</button></div>`;
+      }
     }
   },
 
@@ -238,7 +286,7 @@ const adminDashboard = {
           <h2 class="panel-title">Users and Maintenance Teams Roster</h2>
         </div>
         <div id="usersTable">
-          <div class="empty-state">Loading users and teams...</div>
+          <div class="state-box loading"><p>Loading users and teams...</p></div>
         </div>
       </div>
     `;
@@ -252,13 +300,18 @@ const adminDashboard = {
       if (!table) return;
 
       if (data.success && data.users) {
+        if (data.users.length === 0) {
+          table.innerHTML = '<div class="empty-state">No users found.</div>';
+          return;
+        }
+        const showEmail = data.users.some((u) => u.email !== undefined);
         table.innerHTML = `
           <div class="table-wrapper">
             <table class="data-table">
               <thead>
                 <tr>
                   <th>Name</th>
-                  <th>Email</th>
+                  ${showEmail ? '<th>Email</th>' : ''}
                   <th>System Role</th>
                   <th>Assigned Team</th>
                 </tr>
@@ -267,7 +320,7 @@ const adminDashboard = {
                 ${data.users.map((u) => `
                   <tr>
                     <td><strong>${app.escapeHtml(u.name)}</strong></td>
-                    <td style="color:var(--text-muted);">${app.escapeHtml(u.email)}</td>
+                    ${showEmail ? `<td style="color:var(--text-muted);">${app.escapeHtml(u.email)}</td>` : ''}
                     <td><span class="badge ${u.role === 'ADMIN' ? 'badge-critical' : u.role === 'MAINTENANCE' ? 'badge-primary' : 'badge-low'}">${app.escapeHtml(u.role)}</span></td>
                     <td>${app.escapeHtml(u.team_name || 'Unassigned')}</td>
                   </tr>
@@ -277,12 +330,13 @@ const adminDashboard = {
           </div>
         `;
       } else {
-        table.innerHTML = `<div class="empty-state" style="color:var(--accent-crimson);">${app.escapeHtml(data.error || 'Failed to load users roster')}</div>`;
+        table.innerHTML = `<div class="state-box error"><p>${app.escapeHtml(data.error || 'Failed to load users roster.')}</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderUserManager(document.getElementById('adminTabContent'))">Retry</button></div>`;
       }
     } catch (err) {
-      console.error('Failed to load users:', err);
       const table = document.getElementById('usersTable');
-      if (table) table.innerHTML = `<div class="empty-state" style="color:var(--accent-crimson);">Network error loading users roster.</div>`;
+      if (table) {
+        table.innerHTML = `<div class="state-box error"><p>Network error loading users roster.</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderUserManager(document.getElementById('adminTabContent'))">Retry</button></div>`;
+      }
     }
   }
 };
