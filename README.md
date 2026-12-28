@@ -112,4 +112,4 @@ GitHub Actions (`.github/workflows/ci.yml`) runs syntax checks, SQLite tests, Po
 - **Unused optional table**: `issue_images` exists in `schema.sql` for future multi-photo support; single before/after image columns on `issues` are currently used.
 - **Admin UI coverage**: Creating staff/admin users (`POST /api/users`) and manual assignment (`POST /api/assignments`) are exposed via API only.
 - **No browser E2E tests**: Automated coverage currently focuses on unit and full API integration tests.
-- **Known dependency audit notice**: `npm install` reported existing/transitive vulnerabilities (`7 vulnerabilities: 2 moderate, 4 high, 1 critical`); review before upgrading major versions.
+- **Known dependency audit notice**: `npm audit` reports `1 high severity vulnerability` in transitive package `tar` (from `sqlite3` build tooling); runtime dependencies (`proxy-addr`, `body-parser`, `multer`, `qs`, `semver`, `undici`) were patched via `npm audit fix`.
