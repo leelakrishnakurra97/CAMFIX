@@ -1,8 +1,5 @@
-const express = require('express');
-const router = express.Router();
 const db = require('../config/db');
-const { verifyToken, requireRole } = require('../middleware/auth');
-const { generateQrImage } = require('../utils/qrGenerator');
+const { generateQrImage } = require('../services/qrService');
 const {
   ALLOWED_CATEGORIES,
   parsePositiveInt,
@@ -11,8 +8,7 @@ const {
   validateEnum
 } = require('../middleware/validate');
 
-// GET /api/assets - Authenticated asset list with location breakdown
-router.get('/', verifyToken, async (req, res, next) => {
+async function listAssets(req, res, next) {
   try {
     const result = await db.query(`
       SELECT a.*, r.room_number, r.name as room_name, f.floor_number, f.name as floor_name,
@@ -27,10 +23,9 @@ router.get('/', verifyToken, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+}
 
-// GET /api/assets/qr/:qrCode - Scan QR code and return location context
-router.get('/qr/:qrCode', verifyToken, async (req, res, next) => {
+async function lookupByQr(req, res, next) {
   try {
     const qrCode = validateText(req.params.qrCode, { fieldName: 'QR code', minLength: 1, maxLength: 100 });
     const result = await db.query(`
@@ -68,32 +63,31 @@ router.get('/qr/:qrCode', verifyToken, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+}
 
-// POST /api/assets - Admin create asset and generate QR code
-router.post('/', verifyToken, requireRole('ADMIN'), async (req, res, next) => {
+async function createAsset(req, res, next) {
   try {
-    const asset_id = validateAssetCode(req.body.asset_id);
+    const assetId = validateAssetCode(req.body.asset_id);
     const name = validateText(req.body.name, { fieldName: 'Asset name', minLength: 2, maxLength: 100 });
     const category = validateEnum(req.body.category, ALLOWED_CATEGORIES, 'category', { caseInsensitive: true });
-    const room_id = parsePositiveInt(req.body.room_id, 'room_id');
+    const roomId = parsePositiveInt(req.body.room_id, 'room_id');
 
-    const roomCheck = await db.query('SELECT id FROM rooms WHERE id = $1', [room_id]);
+    const roomCheck = await db.query('SELECT id FROM rooms WHERE id = $1', [roomId]);
     if (roomCheck.rows.length === 0) {
       return res.status(400).json({ success: false, error: 'Referenced room does not exist.' });
     }
 
-    const existing = await db.query('SELECT id FROM assets WHERE asset_id = $1', [asset_id]);
+    const existing = await db.query('SELECT id FROM assets WHERE asset_id = $1', [assetId]);
     if (existing.rows.length > 0) {
       return res.status(409).json({ success: false, error: 'Asset ID already exists.' });
     }
 
-    const qrImageUrl = await generateQrImage(asset_id, name, category);
+    const qrImageUrl = await generateQrImage(assetId, name, category);
 
     const result = await db.query(
       `INSERT INTO assets (asset_id, name, category, room_id, qr_code_data, is_active)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [asset_id, name, category, room_id, asset_id, true]
+      [assetId, name, category, roomId, assetId, true]
     );
 
     res.status(201).json({
@@ -103,10 +97,9 @@ router.post('/', verifyToken, requireRole('ADMIN'), async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+}
 
-// PATCH /api/assets/:id/status - Admin toggle asset active/disable
-router.patch('/:id/status', verifyToken, requireRole('ADMIN'), async (req, res, next) => {
+async function updateAssetStatus(req, res, next) {
   try {
     const id = parsePositiveInt(req.params.id, 'asset id');
     if (typeof req.body.is_active !== 'boolean') {
@@ -126,6 +119,6 @@ router.patch('/:id/status', verifyToken, requireRole('ADMIN'), async (req, res, 
   } catch (err) {
     next(err);
   }
-});
+}
 
-module.exports = router;
+module.exports = { listAssets, lookupByQr, createAsset, updateAssetStatus };

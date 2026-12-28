@@ -1,8 +1,9 @@
 const bcrypt = require('bcryptjs');
-const db = require('../config/db');
+const db = require('../src/config/db');
 const fs = require('fs');
 const path = require('path');
 const QRCode = require('qrcode');
+const { uploadsDir } = require('../src/middleware/upload');
 
 async function ensureSchemaMigrations() {
   const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf-8');
@@ -205,9 +206,9 @@ async function seedDemoData() {
   const loc201 = await findRoom('LIBRARY', 2, '201');
   const locA10 = await findRoom('HOSTEL', 0, 'A-10');
 
-  const uploadsDir = path.join(__dirname, '..', '..', 'public', 'uploads', 'qrcodes');
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
+  const qrUploadsDir = path.join(uploadsDir, 'qrcodes');
+  if (!fs.existsSync(qrUploadsDir)) {
+    fs.mkdirSync(qrUploadsDir, { recursive: true });
   }
 
   const assetsData = [
@@ -222,7 +223,7 @@ async function seedDemoData() {
 
   const assetIds = new Map();
   for (const a of assetsData) {
-    const qrPath = path.join(uploadsDir, `${a.id}.png`);
+    const qrPath = path.join(qrUploadsDir, `${a.id}.png`);
     const qrPayload = JSON.stringify({ asset_id: a.id, name: a.name, category: a.category });
     await QRCode.toFile(qrPath, qrPayload, { width: 300, margin: 2 });
 
@@ -248,8 +249,8 @@ async function seedDemoData() {
     return;
   }
 
-  const sampleElecExists = fs.existsSync(path.join(__dirname, '..', '..', 'public', 'uploads', 'sample_electrical.jpg'));
-  const sampleElecUrl = sampleElecExists ? '/uploads/sample_electrical.jpg' : null;
+  const sampleElecExists = fs.existsSync(path.join(__dirname, '..', '..', 'frontend', 'src', 'assets', 'sample_electrical.jpg'));
+  const sampleElecUrl = sampleElecExists ? '/src/assets/sample_electrical.jpg' : null;
 
   const issue1Sla = new Date(Date.now() + 30 * 60 * 1000).toISOString();
   const iss1 = await db.query(

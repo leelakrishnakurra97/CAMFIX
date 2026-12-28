@@ -1,28 +1,28 @@
 const QRCode = require('qrcode');
 const path = require('path');
 const fs = require('fs');
+const { uploadsDir } = require('../middleware/upload');
 
 async function generateQrImage(assetId, assetName, category) {
-  const uploadsDir = path.join(__dirname, '..', '..', 'public', 'uploads', 'qrcodes');
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
+  const qrDir = path.join(uploadsDir, 'qrcodes');
+  if (!fs.existsSync(qrDir)) {
+    fs.mkdirSync(qrDir, { recursive: true });
   }
 
   const filename = `${assetId.replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
-  const filePath = path.join(uploadsDir, filename);
+  const filePath = path.join(qrDir, filename);
 
   const payload = JSON.stringify({
     asset_id: assetId,
     name: assetName,
-    category: category,
-    scanned_at: new Date().toISOString()
+    category
   });
 
   await QRCode.toFile(filePath, payload, {
     width: 400,
     margin: 2,
     color: {
-      dark: '#1e293b',
+      dark: '#0f172a',
       light: '#ffffff'
     }
   });

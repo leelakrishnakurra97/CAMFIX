@@ -1,11 +1,7 @@
-const express = require('express');
-const router = express.Router();
 const db = require('../config/db');
-const { verifyToken, requireRole } = require('../middleware/auth');
 const { parsePositiveInt, validateText } = require('../middleware/validate');
 
-// GET /api/buildings - Authenticated users can read building hierarchy
-router.get('/', verifyToken, async (req, res, next) => {
+async function listBuildings(req, res, next) {
   try {
     const buildingsRes = await db.query('SELECT * FROM buildings ORDER BY code ASC');
     const floorsRes = await db.query('SELECT * FROM floors ORDER BY floor_number ASC');
@@ -14,10 +10,10 @@ router.get('/', verifyToken, async (req, res, next) => {
     const buildings = buildingsRes.rows.map((b) => {
       const bFloors = floorsRes.rows
         .filter((f) => f.building_id === b.id)
-        .map((f) => {
-          const fRooms = roomsRes.rows.filter((r) => r.floor_id === f.id);
-          return { ...f, rooms: fRooms };
-        });
+        .map((f) => ({
+          ...f,
+          rooms: roomsRes.rows.filter((r) => r.floor_id === f.id)
+        }));
       return { ...b, floors: bFloors };
     });
 
@@ -25,10 +21,9 @@ router.get('/', verifyToken, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+}
 
-// POST /api/buildings (Admin)
-router.post('/', verifyToken, requireRole('ADMIN'), async (req, res, next) => {
+async function createBuilding(req, res, next) {
   try {
     const code = validateText(req.body.code, { fieldName: 'Building code', minLength: 1, maxLength: 20 });
     const name = validateText(req.body.name, { fieldName: 'Building name', minLength: 2, maxLength: 100 });
@@ -42,10 +37,9 @@ router.post('/', verifyToken, requireRole('ADMIN'), async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+}
 
-// POST /api/buildings/:id/floors (Admin)
-router.post('/:id/floors', verifyToken, requireRole('ADMIN'), async (req, res, next) => {
+async function createFloor(req, res, next) {
   try {
     const buildingId = parsePositiveInt(req.params.id, 'building id');
     const floorNumber = Number(req.body.floor_number);
@@ -67,10 +61,9 @@ router.post('/:id/floors', verifyToken, requireRole('ADMIN'), async (req, res, n
   } catch (err) {
     next(err);
   }
-});
+}
 
-// POST /api/buildings/floors/:floorId/rooms (Admin)
-router.post('/floors/:floorId/rooms', verifyToken, requireRole('ADMIN'), async (req, res, next) => {
+async function createRoom(req, res, next) {
   try {
     const floorId = parsePositiveInt(req.params.floorId, 'floor id');
     const roomNumber = validateText(req.body.room_number, { fieldName: 'Room number', minLength: 1, maxLength: 20 });
@@ -89,6 +82,6 @@ router.post('/floors/:floorId/rooms', verifyToken, requireRole('ADMIN'), async (
   } catch (err) {
     next(err);
   }
-});
+}
 
-module.exports = router;
+module.exports = { listBuildings, createBuilding, createFloor, createRoom };

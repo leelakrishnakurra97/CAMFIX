@@ -4,15 +4,15 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const bcrypt = require('bcryptjs');
 
-// Configure isolated test environment before loading server modules
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camfix-api-'));
 process.env.JWT_SECRET = 'integration-test-secret-with-more-than-thirty-two-chars';
 process.env.NODE_ENV = 'test';
 process.env.ALLOWED_ORIGINS = 'https://allowed.example.com';
 process.env.AUTH_RATE_LIMIT_MAX = '100';
+process.env.UPLOAD_DIR = path.join(tmpDir, 'uploads');
 
-// Allow running the exact same integration test suite against PostgreSQL when TEST_DATABASE_URL is provided
 const useTestPostgres = Boolean(process.env.TEST_DATABASE_URL);
 if (useTestPostgres) {
   process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -24,9 +24,11 @@ if (useTestPostgres) {
   process.env.SQLITE_PATH = path.join(tmpDir, 'api-test.sqlite');
 }
 
-const db = require('../backend/config/db');
-const seed = require('../backend/database/seed');
-const { createApp } = require('../server');
+const db = require('../src/config/db');
+const seed = require('../database/seed');
+const { createApp } = require('../src/app');
+
+const REPO_ROOT = path.join(__dirname, '..', '..');
 
 let server;
 let baseUrl;
@@ -55,7 +57,6 @@ test.before(async () => {
   process.env.DEMO_MODE = 'false';
   await seed();
 
-  // Verify no users were created when DEMO_MODE=false
   const userCount = await db.query('SELECT COUNT(*) as count FROM users');
   assert.equal(parseInt(userCount.rows[0].count, 10), 0, 'DEMO_MODE=false must not seed users');
 
@@ -75,8 +76,8 @@ test.after(async () => {
 
 test('server fails at startup if JWT_SECRET is missing', () => {
   const env = { ...process.env, JWT_SECRET: '' };
-  const result = spawnSync(process.execPath, ['server.js'], {
-    cwd: path.join(__dirname, '..'),
+  const result = spawnSync(process.execPath, ['backend/src/server.js'], {
+    cwd: REPO_ROOT,
     env,
     encoding: 'utf8',
     timeout: 5000
@@ -91,6 +92,7 @@ test('health, config, security headers, and CORS restriction work', async () => 
   assert.equal(health.body.status, 'ok');
   assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(health.headers.get('x-powered-by'), null);
+  assert.ok(!health.headers.get('content-security-policy').includes('cdn.jsdelivr.net'));
 
   const cfg = await api('GET', '/api/config');
   assert.equal(cfg.status, 200);
@@ -108,13 +110,12 @@ test('health, config, security headers, and CORS restriction work', async () => 
 });
 
 test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security flow', async () => {
-  // 1. Unauthenticated requests rejected
   assert.equal((await api('GET', '/api/issues')).status, 401);
   assert.equal((await api('GET', '/api/buildings')).status, 401);
   assert.equal((await api('GET', '/api/assets')).status, 401);
   assert.equal((await api('GET', '/api/assets/qr/AB2-305-P01')).status, 401);
 
-  // 2. Public registration ALWAYS creates STUDENT (even when requesting ADMIN/MAINTENANCE)
+  // Public registration ALWAYS creates STUDENT
   const s1Email = `s1-${Date.now()}@campus.edu`;
   const s1Reg = await api('POST', '/api/auth/register', {
     body: { name: 'Student One', email: s1Email, password: 'Password123!', role: 'ADMIN' }
@@ -132,7 +133,6 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   assert.equal(s2Reg.body.user.role, 'STUDENT');
   const s2Token = s2Reg.body.token;
 
-  // Duplicate email & weak password rejected
   assert.equal((await api('POST', '/api/auth/register', {
     body: { name: 'Dup', email: s1Email, password: 'Password123!' }
   })).status, 409);
@@ -140,8 +140,6 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
     body: { name: 'Weak', email: `weak-${Date.now()}@campus.edu`, password: '123' }
   })).status, 400);
 
-  // Bootstrap an ADMIN account directly via DB (as only seed/admin can create non-STUDENT roles)
-  const bcrypt = require('bcryptjs');
   const adminEmail = `admin-${Date.now()}@campus.edu`;
   const adminPass = 'AdminStr0ng!Pass';
   const adminHash = await bcrypt.hash(adminPass, 10);
@@ -155,12 +153,10 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   assert.equal(adminLogin.status, 200);
   const adminToken = adminLogin.body.token;
 
-  // Wrong password rejected
   assert.equal((await api('POST', '/api/auth/login', {
     body: { email: adminEmail, password: 'WrongPassword!' }
   })).status, 401);
 
-  // ADMIN creates MAINTENANCE user via admin-only endpoint
   const techEmail = `tech-${Date.now()}@campus.edu`;
   const techCreate = await api('POST', '/api/users', {
     token: adminToken,
@@ -173,7 +169,6 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   });
   const techToken = techLogin.body.token;
 
-  // Student denied from admin/staff endpoints
   assert.equal((await api('GET', '/api/users', { token: s1Token })).status, 403);
   assert.equal((await api('POST', '/api/users', {
     token: s1Token,
@@ -187,7 +182,6 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   })).status, 403);
   assert.equal((await api('GET', '/api/analytics/dashboard', { token: s1Token })).status, 403);
 
-  // Maintenance allowed on staff reads, denied on admin writes
   assert.equal((await api('GET', '/api/assignments', { token: techToken })).status, 200);
   assert.equal((await api('GET', '/api/sla/breaches', { token: techToken })).status, 200);
   assert.equal((await api('POST', '/api/users', {
@@ -199,12 +193,10 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
     body: { team_id: 1 }
   })).status, 403);
 
-  // 3. Maintenance cannot see student personal emails in GET /api/users
   const techUsers = await api('GET', '/api/users', { token: techToken });
   assert.equal(techUsers.status, 200);
   assert.ok(techUsers.body.users.every((u) => u.email === undefined));
 
-  // 4. Student 1 submits a CRITICAL issue (triggers auto-priority + auto-assign)
   const bldgs = await api('GET', '/api/buildings', { token: s1Token });
   const ab2 = bldgs.body.buildings.find((b) => b.code === 'AB-2');
   const fl3 = ab2.floors.find((f) => f.floor_number === 3);
@@ -227,7 +219,6 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   const issueId = createIssue.body.issue.id;
   const issueCode = createIssue.body.issue.issue_code;
 
-  // Duplicate report in same room + category within 24h flagged
   const dupIssue = await api('POST', '/api/issues', {
     token: s2Token,
     body: {
@@ -243,7 +234,6 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   assert.equal(dupIssue.body.duplicateCheck.isDuplicate, true);
   assert.equal(dupIssue.body.issue.parent_issue_id, issueId);
 
-  // 5. Ownership checks: Student 2 cannot read or modify Student 1's issue
   const s2ListSpoof = await api('GET', `/api/issues?student_id=${s1Id}`, { token: s2Token });
   assert.equal(s2ListSpoof.status, 200);
   assert.ok(s2ListSpoof.body.issues.every((i) => i.id !== issueId));
@@ -253,13 +243,10 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
     body: { status: 'CLOSED' }
   })).status, 403);
 
-  // Campus map hides other students' issue codes from Student 2
   const s2Map = await api('GET', '/api/analytics/campus-map', { token: s2Token });
   assert.equal(s2Map.status, 200);
-  const s2MapJson = JSON.stringify(s2Map.body);
-  assert.ok(!s2MapJson.includes(issueCode), 'Student 2 must not see Student 1 issue code on campus map');
+  assert.ok(!JSON.stringify(s2Map.body).includes(issueCode));
 
-  // 6. Reject spoofed file upload (SVG pretending to be PNG)
   const spoofForm = new FormData();
   spoofForm.append('building_id', String(ab2.id));
   spoofForm.append('floor_id', String(fl3.id));
@@ -268,23 +255,18 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   spoofForm.append('severity', 'Low');
   spoofForm.append('description', 'Spoofed upload security test case');
   spoofForm.append('image', new Blob(['<svg onload="alert(1)"></svg>'], { type: 'image/png' }), 'evil.png');
-  const spoofRes = await api('POST', '/api/issues', { token: s1Token, body: spoofForm });
-  assert.equal(spoofRes.status, 400);
+  assert.equal((await api('POST', '/api/issues', { token: s1Token, body: spoofForm })).status, 400);
 
-  // 7. Reject javascript: resolution URL
-  const badUrl = await api('PATCH', `/api/issues/${issueId}/status`, {
+  assert.equal((await api('PATCH', `/api/issues/${issueId}/status`, {
     token: techToken,
     body: { status: 'RESOLVED', resolution_url: 'javascript:alert(1)' }
-  });
-  assert.equal(badUrl.status, 400);
+  })).status, 400);
 
-  // 8. Student cannot verify before AWAITING_VERIFICATION (409)
   assert.equal((await api('POST', `/api/issues/${issueId}/verify`, {
     token: s1Token,
     body: { confirmed: true }
   })).status, 409);
 
-  // 9. Maintenance resolves with valid https:// URL -> AWAITING_VERIFICATION
   const resolveRes = await api('PATCH', `/api/issues/${issueId}/status`, {
     token: techToken,
     body: {
@@ -296,7 +278,6 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   assert.equal(resolveRes.status, 200);
   assert.equal(resolveRes.body.status, 'AWAITING_VERIFICATION');
 
-  // Student 1 rejects -> REOPENED
   const reopenRes = await api('POST', `/api/issues/${issueId}/verify`, {
     token: s1Token,
     body: { confirmed: false, reopen_reason: 'Outlet still trips breaker.' }
@@ -304,7 +285,6 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   assert.equal(reopenRes.status, 200);
   assert.equal(reopenRes.body.status, 'REOPENED');
 
-  // Maintenance re-resolves -> Student confirms -> CLOSED
   assert.equal((await api('PATCH', `/api/issues/${issueId}/status`, {
     token: techToken,
     body: { status: 'RESOLVED', notes: 'Replaced breaker.' }
@@ -316,26 +296,22 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   assert.equal(closeRes.status, 200);
   assert.equal(closeRes.body.status, 'CLOSED');
 
-  // 10. Analytics dashboard returns real computed metrics (not hardcoded '3.4')
   const dash = await api('GET', '/api/analytics/dashboard', { token: adminToken });
   assert.equal(dash.status, 200);
   assert.equal(dash.body.kpis.closed, 1);
   assert.equal(typeof dash.body.kpis.avgResolutionHours, 'number');
-  assert.notEqual(dash.body.kpis.avgResolutionHours, '3.4');
 
-  // 11. Admin SLA rule validation & update
-  const slaRes = await api('POST', '/api/sla/rules', {
+  assert.equal((await api('POST', '/api/sla/rules', {
     token: adminToken,
     body: { category: 'HVAC', severity: 'Low', resolution_hours: 24, warning_hours: 6 }
-  });
-  assert.equal(slaRes.status, 200);
+  })).status, 200);
   assert.equal((await api('POST', '/api/sla/rules', {
     token: adminToken,
     body: { category: 'HVAC', severity: 'Low', resolution_hours: 10, warning_hours: 12 }
   })).status, 400);
 });
 
-test('demo seed requires DEMO_ADMIN_PASSWORD for admin account', async () => {
+test('demo seed requires DEMO_ADMIN_PASSWORD for admin account', () => {
   const demoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'camfix-demo-'));
   try {
     const res = spawnSync(
@@ -343,11 +319,12 @@ test('demo seed requires DEMO_ADMIN_PASSWORD for admin account', async () => {
       ['-e', `
         process.env.DB_CLIENT = 'sqlite';
         process.env.SQLITE_PATH = ${JSON.stringify(path.join(demoDir, 'demo.sqlite'))};
+        process.env.UPLOAD_DIR = ${JSON.stringify(path.join(demoDir, 'uploads'))};
         process.env.DEMO_MODE = 'true';
         process.env.DEMO_USER_PASSWORD = 'DemoUserPass123!';
         delete process.env.DEMO_ADMIN_PASSWORD;
         const seed = require('./backend/database/seed');
-        const db = require('./backend/config/db');
+        const db = require('./backend/src/config/db');
         seed().then(async () => {
           const admins = await db.query("SELECT email FROM users WHERE role = 'ADMIN'");
           const students = await db.query("SELECT email FROM users WHERE role = 'STUDENT'");
@@ -356,14 +333,14 @@ test('demo seed requires DEMO_ADMIN_PASSWORD for admin account', async () => {
           await db.closeDb();
         }).catch((e) => { console.error(e); process.exit(1); });
       `],
-      { cwd: path.join(__dirname, '..'), encoding: 'utf8' }
+      { cwd: REPO_ROOT, encoding: 'utf8' }
     );
     assert.equal(res.status, 0, res.stderr);
     const lines = res.stdout.trim().split(/\r?\n/);
     const summary = JSON.parse(lines[lines.length - 1]);
-    assert.equal(summary.admins, 0, 'Demo admin must NOT be seeded without DEMO_ADMIN_PASSWORD');
+    assert.equal(summary.admins, 0);
     assert.equal(summary.students, 2);
-    assert.equal(summary.hostelAsset, 1, 'HOSTEL-A10-W01 asset must exist');
+    assert.equal(summary.hostelAsset, 1);
   } finally {
     fs.rmSync(demoDir, { recursive: true, force: true });
   }

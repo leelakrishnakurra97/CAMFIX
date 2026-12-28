@@ -4,7 +4,10 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { AppError } = require('./errorHandler');
 
-const uploadsDir = path.join(__dirname, '..', '..', 'public', 'uploads');
+const uploadsDir = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : path.join(__dirname, '..', '..', 'uploads');
+
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -19,10 +22,10 @@ const MAX_UPLOAD_MB = Math.min(Math.max(Number(process.env.UPLOAD_MAX_MB) || 5, 
 const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 
 const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
+  destination(req, file, cb) {
     cb(null, uploadsDir);
   },
-  filename: function (req, file, cb) {
+  filename(req, file, cb) {
     const ext = MIME_TO_EXT[file.mimetype];
     if (!ext) {
       return cb(new AppError('Only JPEG, PNG, and WEBP image files are allowed.', 400, 'INVALID_FILE_TYPE'));
@@ -104,3 +107,4 @@ module.exports = upload;
 module.exports.verifyUploadedImage = verifyUploadedImage;
 module.exports.hasValidMagicBytes = hasValidMagicBytes;
 module.exports.MAX_UPLOAD_BYTES = MAX_UPLOAD_BYTES;
+module.exports.uploadsDir = uploadsDir;

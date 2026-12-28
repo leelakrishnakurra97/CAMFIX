@@ -8,9 +8,6 @@ let pgPool = null;
 let sqliteDb = null;
 let useSQLite = false;
 
-/**
- * Replace SQL tokens only outside single-quoted string literals.
- */
 function transformSqlOutsideQuotes(sql, transformer) {
   let result = '';
   let i = 0;
@@ -106,7 +103,7 @@ async function initDb() {
   }
 
   useSQLite = true;
-  const dbPath = process.env.SQLITE_PATH || path.join(__dirname, '..', 'database', 'camfix.sqlite');
+  const dbPath = process.env.SQLITE_PATH || path.join(__dirname, '..', '..', 'database', 'camfix.sqlite');
   if (dbPath !== ':memory:') {
     const dbDir = path.dirname(dbPath);
     if (!fs.existsSync(dbDir)) {

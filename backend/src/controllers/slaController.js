@@ -1,7 +1,4 @@
-const express = require('express');
-const router = express.Router();
 const db = require('../config/db');
-const { verifyToken, requireRole } = require('../middleware/auth');
 const {
   ALLOWED_CATEGORIES,
   ALLOWED_SEVERITIES,
@@ -9,18 +6,16 @@ const {
   validatePositiveNumber
 } = require('../middleware/validate');
 
-// GET /api/sla/rules - Get configured SLA rules
-router.get('/rules', verifyToken, async (req, res, next) => {
+async function listRules(req, res, next) {
   try {
     const result = await db.query('SELECT * FROM sla_rules ORDER BY category, resolution_hours ASC');
     res.json({ success: true, rules: result.rows });
   } catch (err) {
     next(err);
   }
-});
+}
 
-// POST /api/sla/rules - Create/Update SLA rule (Admin only)
-router.post('/rules', verifyToken, requireRole('ADMIN'), async (req, res, next) => {
+async function upsertRule(req, res, next) {
   try {
     const category = validateEnum(req.body.category, ALLOWED_CATEGORIES, 'category', { caseInsensitive: true });
     const severity = validateEnum(req.body.severity, ALLOWED_SEVERITIES, 'severity', { caseInsensitive: true });
@@ -30,10 +25,7 @@ router.post('/rules', verifyToken, requireRole('ADMIN'), async (req, res, next) 
       : Math.max(0.25, Number((resolutionHours * 0.25).toFixed(2)));
 
     if (warningHours >= resolutionHours) {
-      return res.status(400).json({
-        success: false,
-        error: 'warning_hours must be less than resolution_hours.'
-      });
+      return res.status(400).json({ success: false, error: 'warning_hours must be less than resolution_hours.' });
     }
 
     const existing = await db.query(
@@ -57,10 +49,9 @@ router.post('/rules', verifyToken, requireRole('ADMIN'), async (req, res, next) 
   } catch (err) {
     next(err);
   }
-});
+}
 
-// GET /api/sla/breaches - Get SLA breached issues (Admin & Maintenance only)
-router.get('/breaches', verifyToken, requireRole('ADMIN', 'MAINTENANCE'), async (req, res, next) => {
+async function listBreaches(req, res, next) {
   try {
     const result = await db.query(`
       SELECT i.id, i.issue_code, i.category, i.priority, i.status, i.sla_deadline, i.created_at,
@@ -79,11 +70,10 @@ router.get('/breaches', verifyToken, requireRole('ADMIN', 'MAINTENANCE'), async 
 
     const nowMs = Date.now();
     const breached = result.rows.filter((row) => new Date(row.sla_deadline).getTime() <= nowMs);
-
     res.json({ success: true, breached_issues: breached });
   } catch (err) {
     next(err);
   }
-});
+}
 
-module.exports = router;
+module.exports = { listRules, upsertRule, listBreaches };

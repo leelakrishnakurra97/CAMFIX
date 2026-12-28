@@ -1,12 +1,9 @@
-const express = require('express');
-const router = express.Router();
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
-const { verifyToken, signToken } = require('../middleware/auth');
+const { signToken } = require('../middleware/auth');
 const { validateEmail, validatePassword, validateText } = require('../middleware/validate');
 
-// POST /api/auth/register - Public signup always creates STUDENT role
-router.post('/register', async (req, res, next) => {
+async function register(req, res, next) {
   try {
     const name = validateText(req.body.name, { fieldName: 'Name', minLength: 2, maxLength: 100 });
     const email = validateEmail(req.body.email);
@@ -17,14 +14,13 @@ router.post('/register', async (req, res, next) => {
       return res.status(409).json({ success: false, error: 'An account with this email already exists.' });
     }
 
-    const password_hash = await bcrypt.hash(password, 10);
-    // Security invariant: public registration must ALWAYS assign STUDENT.
-    // ADMIN and MAINTENANCE accounts may only be created by an authenticated ADMIN or seed script.
+    const passwordHash = await bcrypt.hash(password, 10);
+    // Security invariant: public registration ALWAYS assigns STUDENT.
     const role = 'STUDENT';
 
     const result = await db.query(
       `INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING id, name, email, role`,
-      [name, email, password_hash, role]
+      [name, email, passwordHash, role]
     );
 
     const user = result.rows[0];
@@ -38,20 +34,14 @@ router.post('/register', async (req, res, next) => {
     res.status(201).json({
       success: true,
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role
-      }
+      user: { id: user.id, name: user.name, email: user.email, role: user.role }
     });
   } catch (err) {
     next(err);
   }
-});
+}
 
-// POST /api/auth/login
-router.post('/login', async (req, res, next) => {
+async function login(req, res, next) {
   try {
     const email = validateEmail(req.body.email);
     const password = req.body.password;
@@ -95,10 +85,9 @@ router.post('/login', async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+}
 
-// GET /api/auth/me
-router.get('/me', verifyToken, async (req, res, next) => {
+async function me(req, res, next) {
   try {
     const result = await db.query(
       `SELECT u.id, u.name, u.email, u.role, u.team_id, t.name as team_name
@@ -116,6 +105,6 @@ router.get('/me', verifyToken, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+}
 
-module.exports = router;
+module.exports = { register, login, me };

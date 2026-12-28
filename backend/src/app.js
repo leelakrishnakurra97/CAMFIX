@@ -3,24 +3,22 @@ const path = require('path');
 const cors = require('cors');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
-require('dotenv').config();
 
-// Fail fast on missing/weak JWT_SECRET before mounting routes or listening
-require('./backend/middleware/auth');
+const db = require('./config/db');
+const errorHandler = require('./middleware/errorHandler');
+const { uploadsDir } = require('./middleware/upload');
 
-const db = require('./backend/config/db');
-const seed = require('./backend/database/seed');
-const errorHandler = require('./backend/middleware/errorHandler');
+const authRoutes = require('./routes/auth');
+const usersRoutes = require('./routes/users');
+const buildingsRoutes = require('./routes/buildings');
+const assetsRoutes = require('./routes/assets');
+const issuesRoutes = require('./routes/issues');
+const assignmentsRoutes = require('./routes/assignments');
+const slaRoutes = require('./routes/sla');
+const notificationsRoutes = require('./routes/notifications');
+const analyticsRoutes = require('./routes/analytics');
 
-const authRoutes = require('./backend/routes/auth');
-const usersRoutes = require('./backend/routes/users');
-const buildingsRoutes = require('./backend/routes/buildings');
-const assetsRoutes = require('./backend/routes/assets');
-const issuesRoutes = require('./backend/routes/issues');
-const assignmentsRoutes = require('./backend/routes/assignments');
-const slaRoutes = require('./backend/routes/sla');
-const notificationsRoutes = require('./backend/routes/notifications');
-const analyticsRoutes = require('./backend/routes/analytics');
+const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
 
 function parseAllowedOrigins() {
   const raw = process.env.ALLOWED_ORIGINS || process.env.CORS_ORIGIN || '';
@@ -40,12 +38,12 @@ function createApp() {
     app.set('trust proxy', 1);
   }
 
-  // Security headers
+  // Security headers (tightened CSP after removing unused Chart.js CDN)
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net', 'https://unpkg.com'],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
         scriptSrcAttr: ["'unsafe-inline'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
@@ -60,7 +58,6 @@ function createApp() {
     crossOriginEmbedderPolicy: false
   }));
 
-  // Restricted CORS: allow only explicitly configured origins (same-origin requests have no Origin header)
   app.use(cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true);
@@ -72,11 +69,9 @@ function createApp() {
     credentials: false
   }));
 
-  // Body parsing limits
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-  // Rate limiters
   const apiWindowMs = (Number(process.env.API_RATE_LIMIT_WINDOW_MIN) || 15) * 60 * 1000;
   const apiLimiter = rateLimit({
     windowMs: apiWindowMs,
@@ -97,7 +92,6 @@ function createApp() {
 
   app.use('/api', apiLimiter);
 
-  // Public non-sensitive health & config endpoints
   app.get('/api/health', async (req, res) => {
     try {
       await db.query('SELECT 1 as ok');
@@ -122,16 +116,16 @@ function createApp() {
     });
   });
 
-  // Static files (uploaded images served with nosniff and no dotfiles)
-  app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads'), {
+  // Uploaded images & generated QR PNGs live outside frontend/ and are served with nosniff
+  app.use('/uploads', express.static(uploadsDir, {
     dotfiles: 'deny',
     setHeaders(res) {
       res.setHeader('X-Content-Type-Options', 'nosniff');
     }
   }));
-  app.use(express.static(path.join(__dirname, 'public'), { dotfiles: 'deny' }));
 
-  // API routes
+  app.use(express.static(FRONTEND_DIR, { dotfiles: 'deny' }));
+
   app.use('/api/auth', authLimiter, authRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/buildings', buildingsRoutes);
@@ -142,39 +136,15 @@ function createApp() {
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/analytics', analyticsRoutes);
 
-  // SPA fallback & API 404
   app.use((req, res) => {
     if (req.path.startsWith('/api')) {
       return res.status(404).json({ success: false, error: 'API endpoint not found.' });
     }
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+    res.sendFile(path.join(FRONTEND_DIR, 'index.html'));
   });
 
   app.use(errorHandler);
   return app;
 }
 
-const PORT = Number(process.env.PORT) || 3000;
-
-async function startServer() {
-  try {
-    console.log('Initializing CAMFIX server...');
-    await seed();
-
-    const app = createApp();
-    const server = app.listen(PORT, () => {
-      console.log(`CAMFIX is running at http://localhost:${PORT}`);
-      console.log(`Demo mode: ${process.env.DEMO_MODE === 'true' ? 'enabled' : 'disabled'}`);
-    });
-    return server;
-  } catch (err) {
-    console.error('Failed to start CAMFIX server:', err.message);
-    process.exit(1);
-  }
-}
-
-if (require.main === module) {
-  startServer();
-}
-
-module.exports = { createApp, startServer };
+module.exports = { createApp };

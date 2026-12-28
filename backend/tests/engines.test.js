@@ -4,10 +4,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-// Set safe secret before importing auth middleware
 process.env.JWT_SECRET = 'test-secret-key-with-more-than-thirty-two-chars-12345';
 
-const { validateJwtSecret } = require('../backend/middleware/auth');
+const { validateJwtSecret } = require('../src/middleware/auth');
 const {
   validateEmail,
   validatePassword,
@@ -17,13 +16,13 @@ const {
   parsePositiveInt,
   validateAssetCode,
   ALLOWED_CATEGORIES
-} = require('../backend/middleware/validate');
-const { hasValidMagicBytes } = require('../backend/middleware/upload');
-const { calculatePriority } = require('../backend/utils/priorityEngine');
-const db = require('../backend/config/db');
-const { ensureSchemaMigrations, seedReferenceData } = require('../backend/database/seed');
-const { autoAssignTeam, calculateSlaDeadline } = require('../backend/utils/assignmentEngine');
-const { checkForDuplicates } = require('../backend/utils/duplicateDetector');
+} = require('../src/middleware/validate');
+const { hasValidMagicBytes } = require('../src/middleware/upload');
+const { calculatePriority } = require('../src/utils/priorityEngine');
+const db = require('../src/config/db');
+const { ensureSchemaMigrations, seedReferenceData } = require('../database/seed');
+const { autoAssignTeam, calculateSlaDeadline } = require('../src/utils/assignmentEngine');
+const { checkForDuplicates } = require('../src/utils/duplicateDetector');
 
 test('validateJwtSecret rejects missing, short, and placeholder secrets', () => {
   assert.throws(() => validateJwtSecret(''), /JWT_SECRET must be set/);
@@ -117,7 +116,6 @@ test('assignmentEngine, SLA calculator, and duplicateDetector work on database',
     await ensureSchemaMigrations();
     await seedReferenceData();
 
-    // Auto-assignment specialty matching
     const elecTeam = await autoAssignTeam('Electrical');
     assert.equal(elecTeam.name, 'Electrical Team');
     const washroomTeam = await autoAssignTeam('Washroom');
@@ -127,18 +125,15 @@ test('assignmentEngine, SLA calculator, and duplicateDetector work on database',
     const fallbackTeam = await autoAssignTeam('Other');
     assert.equal(fallbackTeam.name, 'Facilities Team');
 
-    // SLA deadline calculation uses sla_rules table (Electrical Critical = 1h)
     const beforeMs = Date.now();
     const critDeadline = await calculateSlaDeadline('Electrical', 'Critical');
     const diffHours = (new Date(critDeadline).getTime() - beforeMs) / (1000 * 60 * 60);
     assert.ok(diffHours > 0.9 && diffHours < 1.1, `Expected ~1h SLA, got ${diffHours}`);
 
-    // Fallback heuristic (Other Low = 48h)
     const lowDeadline = await calculateSlaDeadline('Other', 'Low');
     const lowHours = (new Date(lowDeadline).getTime() - beforeMs) / (1000 * 60 * 60);
     assert.ok(lowHours > 47.9 && lowHours < 48.1, `Expected ~48h SLA, got ${lowHours}`);
 
-    // Duplicate detection setup
     const userRes = await db.query(
       `INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING id`,
       ['Test Student', 'dup@campus.edu', 'hash', 'STUDENT']
@@ -164,20 +159,16 @@ test('assignmentEngine, SLA calculator, and duplicateDetector work on database',
       ['#9001', userRes.rows[0].id, assetRes.rows[0].id, loc.building_id, loc.floor_id, loc.room_id, 'Projector/AV', 'High', 'HIGH', 'No lamp output', 'ASSIGNED']
     );
 
-    // Same active asset triggers duplicate
     const assetDup = await checkForDuplicates(assetRes.rows[0].id, loc.room_id, 'Projector/AV');
     assert.equal(assetDup.isDuplicate, true);
     assert.equal(assetDup.primaryIssue.issue_code, '#9001');
 
-    // Same room & category within 24h triggers duplicate even without asset
     const roomDup = await checkForDuplicates(null, loc.room_id, 'Projector/AV');
     assert.equal(roomDup.isDuplicate, true);
 
-    // Different category in same room is NOT a duplicate
     const diffCat = await checkForDuplicates(null, loc.room_id, 'HVAC');
     assert.equal(diffCat.isDuplicate, false);
 
-    // Closed issue is NOT a duplicate
     await db.query(`UPDATE issues SET status = 'CLOSED' WHERE id = $1`, [issRes.rows[0].id]);
     const closedCheck = await checkForDuplicates(assetRes.rows[0].id, loc.room_id, 'Projector/AV');
     assert.equal(closedCheck.isDuplicate, false);

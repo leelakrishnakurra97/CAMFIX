@@ -1,11 +1,7 @@
-const express = require('express');
-const router = express.Router();
 const db = require('../config/db');
-const { verifyToken, requireRole } = require('../middleware/auth');
 const { parsePositiveInt, parseOptionalPositiveInt } = require('../middleware/validate');
 
-// GET /api/assignments - List assignments (Admin & Maintenance only)
-router.get('/', verifyToken, requireRole('ADMIN', 'MAINTENANCE'), async (req, res, next) => {
+async function listAssignments(req, res, next) {
   try {
     const result = await db.query(`
       SELECT ass.*, i.issue_code, i.category, i.priority, i.status as issue_status,
@@ -21,10 +17,9 @@ router.get('/', verifyToken, requireRole('ADMIN', 'MAINTENANCE'), async (req, re
   } catch (err) {
     next(err);
   }
-});
+}
 
-// POST /api/assignments - Admin assign team/tech to issue
-router.post('/', verifyToken, requireRole('ADMIN'), async (req, res, next) => {
+async function createOrUpdateAssignment(req, res, next) {
   try {
     const issueId = parsePositiveInt(req.body.issue_id, 'issue_id');
     const teamId = parseOptionalPositiveInt(req.body.team_id, 'team_id');
@@ -72,7 +67,6 @@ router.post('/', verifyToken, requireRole('ADMIN'), async (req, res, next) => {
     }
 
     await db.query(`UPDATE issues SET status = 'ASSIGNED', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [issueId]);
-
     await db.query(
       `INSERT INTO issue_history (issue_id, actor_id, actor_name, action, previous_status, new_status, notes)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
@@ -83,6 +77,6 @@ router.post('/', verifyToken, requireRole('ADMIN'), async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+}
 
-module.exports = router;
+module.exports = { listAssignments, createOrUpdateAssignment };

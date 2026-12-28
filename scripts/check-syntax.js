@@ -2,14 +2,24 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
+function walkJs(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkJs(fullPath, out);
+    } else if (entry.name.endsWith('.js')) {
+      out.push(fullPath);
+    }
+  }
+  return out;
+}
+
 const targets = [
-  'server.js',
-  ...fs.readdirSync('backend/config').map((f) => path.join('backend/config', f)),
-  ...fs.readdirSync('backend/database').filter((f) => f.endsWith('.js')).map((f) => path.join('backend/database', f)),
-  ...fs.readdirSync('backend/middleware').map((f) => path.join('backend/middleware', f)),
-  ...fs.readdirSync('backend/routes').map((f) => path.join('backend/routes', f)),
-  ...fs.readdirSync('backend/utils').map((f) => path.join('backend/utils', f)),
-  ...fs.readdirSync('public/js').map((f) => path.join('public/js', f))
+  ...walkJs('backend/src'),
+  ...walkJs('backend/database'),
+  ...walkJs('backend/tests'),
+  ...walkJs('frontend/src')
 ];
 
 let failed = 0;
