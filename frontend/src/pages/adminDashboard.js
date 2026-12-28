@@ -87,8 +87,8 @@ const adminDashboard = {
               <span>Room ${app.escapeHtml(a.room_number)}</span>
             </div>
             <div class="issue-card-action-row">
-              <a href="/uploads/qrcodes/${encodeURIComponent(a.asset_id)}.png" download="${app.escapeHtml(a.asset_id)}.png" class="btn btn-outline-sm">Download QR</a>
-              <button type="button" class="btn btn-outline-sm" onclick="window.open('/uploads/qrcodes/${encodeURIComponent(a.asset_id)}.png', '_blank', 'noopener,noreferrer')">Print</button>
+              <button type="button" class="btn btn-outline-sm" onclick="adminDashboard.downloadQr('${app.escapeHtml(a.asset_id)}')">Download QR</button>
+              <button type="button" class="btn btn-outline-sm" onclick="adminDashboard.printQr('${app.escapeHtml(a.asset_id)}')">Print</button>
               ${isAdmin ? `<button type="button" class="btn btn-outline-sm" onclick="adminDashboard.toggleAssetStatus(${a.id}, ${!a.is_active})">${a.is_active ? 'Disable' : 'Enable'}</button>` : ''}
             </div>
           </div>
@@ -103,6 +103,43 @@ const adminDashboard = {
       if (grid) {
         grid.innerHTML = `<div class="state-box error"><p>Network error loading campus assets.</p><button type="button" class="btn btn-outline-sm" onclick="adminDashboard.renderQrManager(document.getElementById('adminTabContent'))">Retry</button></div>`;
       }
+    }
+  },
+
+  async fetchQrBlob(assetId) {
+    const res = await fetch(`/api/assets/${encodeURIComponent(assetId)}/qr.png`, {
+      headers: { Authorization: `Bearer ${auth.token}` }
+    });
+    if (!res.ok) {
+      throw new Error('Could not generate QR image.');
+    }
+    return res.blob();
+  },
+
+  async downloadQr(assetId) {
+    try {
+      const blob = await this.fetchQrBlob(assetId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${assetId}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      app.showToast('Failed to download QR image', 'error');
+    }
+  },
+
+  async printQr(assetId) {
+    try {
+      const blob = await this.fetchQrBlob(assetId);
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+    } catch {
+      app.showToast('Failed to open QR image', 'error');
     }
   },
 

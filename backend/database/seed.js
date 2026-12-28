@@ -2,8 +2,6 @@ const bcrypt = require('bcryptjs');
 const db = require('../src/config/db');
 const fs = require('fs');
 const path = require('path');
-const QRCode = require('qrcode');
-const { uploadsDir } = require('../src/middleware/upload');
 
 async function ensureSchemaMigrations() {
   const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf-8');
@@ -219,11 +217,6 @@ async function seedDemoData() {
   const loc201 = await findRoom('LIBRARY', 2, '201');
   const locA10 = await findRoom('HOSTEL', 0, 'A-10');
 
-  const qrUploadsDir = path.join(uploadsDir, 'qrcodes');
-  if (!fs.existsSync(qrUploadsDir)) {
-    fs.mkdirSync(qrUploadsDir, { recursive: true });
-  }
-
   const assetsData = [
     {
       id: 'AB2-305-P01',
@@ -254,12 +247,9 @@ async function seedDemoData() {
     }
   ].filter((a) => a.room_id);
 
+  // QR PNGs are generated dynamically by GET /api/assets/:assetId/qr.png so they survive restarts.
   const assetIds = new Map();
   for (const a of assetsData) {
-    const qrPath = path.join(qrUploadsDir, `${a.id}.png`);
-    const qrPayload = JSON.stringify({ asset_id: a.id, name: a.name, category: a.category });
-    await QRCode.toFile(qrPath, qrPayload, { width: 300, margin: 2 });
-
     const existing = await db.query('SELECT id FROM assets WHERE asset_id = $1', [a.id]);
     if (existing.rows.length > 0) {
       assetIds.set(a.id, existing.rows[0].id);

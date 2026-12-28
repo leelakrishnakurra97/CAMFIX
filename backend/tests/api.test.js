@@ -238,6 +238,30 @@ test('full auth, RBAC, ownership, lifecycle, SLA, duplicate, and upload security
   const ab2 = bldgs.body.buildings.find((b) => b.code === 'AB-2');
   const fl3 = ab2.floors.find((f) => f.floor_number === 3);
 
+  // Admin creates an asset; QR PNG is generated dynamically (survives restart without disk file)
+  const roomRes = await db.query('SELECT id FROM rooms WHERE floor_id = $1 LIMIT 1', [fl3.id]);
+  const qrAssetCode = `QR-TEST-${Date.now()}`;
+  const assetCreate = await api('POST', '/api/assets', {
+    token: adminToken,
+    body: {
+      asset_id: qrAssetCode,
+      name: 'Restart Proof Projector',
+      category: 'Projector/AV',
+      room_id: roomRes.rows[0].id
+    }
+  });
+  assert.equal(assetCreate.status, 201);
+  assert.equal(assetCreate.body.asset.qr_image_url, `/api/assets/${encodeURIComponent(qrAssetCode)}/qr.png`);
+  assert.equal((await api('GET', `/api/assets/${qrAssetCode}/qr.png`)).status, 401);
+  assert.equal((await api('GET', '/api/assets/MISSING-999/qr.png', { token: s1Token })).status, 404);
+  const qrHttpRes = await fetch(`${baseUrl}/api/assets/${encodeURIComponent(qrAssetCode)}/qr.png`, {
+    headers: { Authorization: `Bearer ${s1Token}` }
+  });
+  assert.equal(qrHttpRes.status, 200);
+  assert.equal(qrHttpRes.headers.get('content-type'), 'image/png');
+  const qrBytes = Buffer.from(await qrHttpRes.arrayBuffer());
+  assert.deepEqual([...qrBytes.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
   const createIssue = await api('POST', '/api/issues', {
     token: s1Token,
     body: {

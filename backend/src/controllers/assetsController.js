@@ -1,5 +1,5 @@
 const db = require('../config/db');
-const { generateQrImage } = require('../services/qrService');
+const { generateQrBuffer } = require('../services/qrService');
 const {
   ALLOWED_CATEGORIES,
   parsePositiveInt,
@@ -87,14 +87,13 @@ async function createAsset(req, res, next) {
       return res.status(409).json({ success: false, error: 'Asset ID already exists.' });
     }
 
-    const qrImageUrl = await generateQrImage(assetId, name, category);
-
     const result = await db.query(
       `INSERT INTO assets (asset_id, name, category, room_id, qr_code_data, is_active)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
       [assetId, name, category, roomId, assetId, true]
     );
 
+    const qrImageUrl = `/api/assets/${encodeURIComponent(assetId)}/qr.png`;
     res.status(201).json({
       success: true,
       asset: { ...result.rows[0], qr_image_url: qrImageUrl }
@@ -126,4 +125,26 @@ async function updateAssetStatus(req, res, next) {
   }
 }
 
-module.exports = { listAssets, lookupByQr, createAsset, updateAssetStatus };
+async function getQrImage(req, res, next) {
+  try {
+    const assetId = validateAssetCode(req.params.assetId);
+    const result = await db.query('SELECT asset_id, name, category FROM assets WHERE asset_id = $1', [
+      assetId
+    ]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, error: 'Asset not found.' });
+    }
+
+    const asset = result.rows[0];
+    const pngBuffer = await generateQrBuffer(asset.asset_id, asset.name, asset.category);
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(pngBuffer);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { listAssets, lookupByQr, createAsset, updateAssetStatus, getQrImage };
