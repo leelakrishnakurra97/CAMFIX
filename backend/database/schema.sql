@@ -1,5 +1,5 @@
 -- CAMFIX PostgreSQL Database Schema
--- Defines 13 Normalized Tables with foreign keys, indexes, and constraints
+-- Defines 13 normalized tables with foreign keys, unique constraints, and indexes
 
 CREATE TABLE IF NOT EXISTS roles (
   id SERIAL PRIMARY KEY,
@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS roles (
 
 CREATE TABLE IF NOT EXISTS maintenance_teams (
   id SERIAL PRIMARY KEY,
-  name VARCHAR(100) NOT NULL,
+  name VARCHAR(100) UNIQUE NOT NULL,
   category_specialty VARCHAR(50) NOT NULL,
   description TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS users (
   name VARCHAR(100) NOT NULL,
   email VARCHAR(150) UNIQUE NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
-  role VARCHAR(50) NOT NULL DEFAULT 'STUDENT',
+  role VARCHAR(50) NOT NULL DEFAULT 'STUDENT' CHECK (role IN ('STUDENT', 'MAINTENANCE', 'ADMIN')),
   team_id INTEGER REFERENCES maintenance_teams(id) ON DELETE SET NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS floors (
   building_id INTEGER NOT NULL REFERENCES buildings(id) ON DELETE CASCADE,
   floor_number INTEGER NOT NULL,
   name VARCHAR(50) NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT unique_building_floor UNIQUE (building_id, floor_number)
 );
 
 CREATE TABLE IF NOT EXISTS rooms (
@@ -47,7 +48,8 @@ CREATE TABLE IF NOT EXISTS rooms (
   floor_id INTEGER NOT NULL REFERENCES floors(id) ON DELETE CASCADE,
   room_number VARCHAR(20) NOT NULL,
   name VARCHAR(100) NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT unique_floor_room UNIQUE (floor_id, room_number)
 );
 
 CREATE TABLE IF NOT EXISTS assets (
@@ -82,6 +84,7 @@ CREATE TABLE IF NOT EXISTS issues (
   reopen_count INTEGER DEFAULT 0,
   reopen_reason TEXT,
   sla_deadline TIMESTAMP,
+  resolved_at TIMESTAMP,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -97,7 +100,7 @@ CREATE TABLE IF NOT EXISTS issue_images (
 
 CREATE TABLE IF NOT EXISTS assignments (
   id SERIAL PRIMARY KEY,
-  issue_id INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+  issue_id INTEGER UNIQUE NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
   team_id INTEGER REFERENCES maintenance_teams(id) ON DELETE SET NULL,
   technician_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   assigned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -133,17 +136,19 @@ CREATE TABLE IF NOT EXISTS sla_rules (
   id SERIAL PRIMARY KEY,
   category VARCHAR(50) NOT NULL,
   severity VARCHAR(20) NOT NULL,
-  resolution_hours INTEGER NOT NULL,
-  warning_hours INTEGER NOT NULL,
+  resolution_hours NUMERIC(8,2) NOT NULL,
+  warning_hours NUMERIC(8,2) NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT unique_cat_sev UNIQUE (category, severity)
 );
 
--- Indexes for optimal querying
+-- Indexes
 CREATE INDEX IF NOT EXISTS idx_issues_status ON issues(status);
 CREATE INDEX IF NOT EXISTS idx_issues_category ON issues(category);
 CREATE INDEX IF NOT EXISTS idx_issues_priority ON issues(priority);
 CREATE INDEX IF NOT EXISTS idx_issues_building ON issues(building_id);
 CREATE INDEX IF NOT EXISTS idx_issues_student ON issues(student_id);
+CREATE INDEX IF NOT EXISTS idx_issues_room ON issues(room_id);
+CREATE INDEX IF NOT EXISTS idx_issues_asset ON issues(asset_id);
 CREATE INDEX IF NOT EXISTS idx_assets_qr ON assets(qr_code_data);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read);

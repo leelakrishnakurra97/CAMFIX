@@ -8,44 +8,110 @@ let pgPool = null;
 let sqliteDb = null;
 let useSQLite = false;
 
-// Initialize database connection
+/**
+ * Replace SQL tokens only outside single-quoted string literals.
+ */
+function transformSqlOutsideQuotes(sql, transformer) {
+  let result = '';
+  let i = 0;
+  while (i < sql.length) {
+    if (sql[i] === "'") {
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] === "'" && sql[j + 1] === "'") {
+          j += 2;
+        } else if (sql[j] === "'") {
+          j += 1;
+          break;
+        } else {
+          j += 1;
+        }
+      }
+      result += sql.slice(i, j);
+      i = j;
+    } else {
+      let j = i;
+      while (j < sql.length && sql[j] !== "'") {
+        j += 1;
+      }
+      result += transformer(sql.slice(i, j));
+      i = j;
+    }
+  }
+  return result;
+}
+
+function adaptSqlForSqlite(sql) {
+  return transformSqlOutsideQuotes(sql, (chunk) =>
+    chunk
+      .replace(/\$(\d+)/g, '?')
+      .replace(/\bNOW\(\)/gi, 'CURRENT_TIMESTAMP')
+      .replace(/\bSERIAL PRIMARY KEY\b/gi, 'INTEGER PRIMARY KEY AUTOINCREMENT')
+      .replace(/\bTIMESTAMP DEFAULT CURRENT_TIMESTAMP\b/gi, 'TEXT DEFAULT CURRENT_TIMESTAMP')
+      .replace(/\bTIMESTAMP\b/gi, 'TEXT')
+      .replace(/\bNUMERIC\(\d+,\s*\d+\)/gi, 'REAL')
+      .replace(/\bBOOLEAN\b/gi, 'INTEGER')
+      .replace(/\bTRUE\b/gi, '1')
+      .replace(/\bFALSE\b/gi, '0')
+  );
+}
+
+function adaptParamsForSqlite(params) {
+  return params.map((p) => {
+    if (typeof p === 'boolean') return p ? 1 : 0;
+    return p;
+  });
+}
+
 async function initDb() {
-  const connectionString = process.env.DATABASE_URL;
+  if (pgPool || sqliteDb) {
+    return;
+  }
+
+  const forceSqlite = process.env.DB_CLIENT === 'sqlite' || Boolean(process.env.SQLITE_PATH);
+  const connectionString = forceSqlite ? '' : process.env.DATABASE_URL;
   const pgUser = process.env.PGUSER || 'postgres';
   const pgPassword = process.env.PGPASSWORD;
   const pgHost = process.env.PGHOST || 'localhost';
-  const pgPort = process.env.PGPORT || 5433;
+  const pgPort = process.env.PGPORT || 5432;
   const pgDatabase = process.env.PGDATABASE || 'camfix_db';
 
-  if (connectionString || (pgUser && pgPassword)) {
+  if (!forceSqlite && (connectionString || (pgUser && pgPassword))) {
+    const config = connectionString
+      ? { connectionString, connectionTimeoutMillis: 4000 }
+      : {
+          user: pgUser,
+          password: pgPassword,
+          host: pgHost,
+          port: parseInt(pgPort, 10),
+          database: pgDatabase,
+          connectionTimeoutMillis: 4000
+        };
+
+    const candidatePool = new Pool(config);
     try {
-      const config = connectionString 
-        ? { connectionString }
-        : {
-            user: pgUser,
-            password: pgPassword,
-            host: pgHost,
-            port: parseInt(pgPort, 10),
-            database: pgDatabase,
-            connectionTimeoutMillis: 3000
-          };
-      
-      pgPool = new Pool(config);
-      const res = await pgPool.query('SELECT NOW()');
-      console.log(' Successfully connected to PostgreSQL Database at', res.rows[0].now);
+      await candidatePool.query('SELECT NOW()');
+      pgPool = candidatePool;
+      useSQLite = false;
+      console.log('Connected to PostgreSQL database.');
       return;
     } catch (err) {
-      console.warn('⚠️ Could not connect to PostgreSQL:', err.message);
-      console.warn('👉 Switching to embedded SQLite database fallback...');
+      await candidatePool.end().catch(() => {});
+      if (process.env.REQUIRE_POSTGRES === 'true' || process.env.NODE_ENV === 'production') {
+        throw new Error(`PostgreSQL connection failed: ${err.message}`);
+      }
+      console.warn('Could not connect to PostgreSQL:', err.message);
+      console.warn('Falling back to SQLite for local development.');
     }
   }
 
-  // Fallback to SQLite
   useSQLite = true;
-  const dbPath = path.join(__dirname, '..', 'database', 'camfix.sqlite');
-  const dbDir = path.dirname(dbPath);
-  if (!fs.existsSync(dbDir)) {
-    fs.mkdirSync(dbDir, { recursive: true });
+  const dbPath = process.env.SQLITE_PATH || path.join(__dirname, '..', 'database', 'camfix.sqlite');
+  if (dbPath !== ':memory:') {
+    const dbDir = path.dirname(dbPath);
+    if (!fs.existsSync(dbDir)) {
+      fs.mkdirSync(dbDir, { recursive: true });
+    }
   }
 
   sqliteDb = await open({
@@ -53,83 +119,81 @@ async function initDb() {
     driver: sqlite3.Database
   });
 
-  // Enable foreign keys in SQLite
   await sqliteDb.run('PRAGMA foreign_keys = ON;');
-  console.log(' Successfully initialized SQLite database fallback at', dbPath);
+  console.log(`Initialized SQLite database at ${dbPath}`);
 }
 
-/**
- * Execute parameterized query. Supports both $1, $2 (Postgres style) and ? (SQLite style).
- * Returns { rows: [...], rowCount: number }
- */
 async function query(sql, params = []) {
   if (!useSQLite && pgPool) {
-    // Convert ? to $1, $2 if needed, though Postgres uses $1, $2 natively
-    let pgSql = sql;
     let paramIndex = 1;
-    pgSql = pgSql.replace(/\?/g, () => `$${paramIndex++}`);
-
-    // Replace NOW() or datetime functions if needed
+    const pgSql = transformSqlOutsideQuotes(sql, (chunk) =>
+      chunk.replace(/\?/g, () => `$${paramIndex++}`)
+    );
     const result = await pgPool.query(pgSql, params);
     return { rows: result.rows, rowCount: result.rowCount };
-  } else if (sqliteDb) {
-    // Convert $1, $2 to ? for SQLite only if params exist
-    let sqliteSql = sql;
-    if (params && params.length > 0) {
-      sqliteSql = sqliteSql.replace(/\$(\d+)/g, (match, p1) => {
-        const idx = parseInt(p1, 10);
-        return (idx >= 1 && idx <= params.length) ? '?' : match;
-      });
-    }
-
-    sqliteSql = sqliteSql
-      .replace(/NOW\(\)/gi, "CURRENT_TIMESTAMP")
-      .replace(/SERIAL PRIMARY KEY/gi, "INTEGER PRIMARY KEY AUTOINCREMENT")
-      .replace(/TIMESTAMP DEFAULT CURRENT_TIMESTAMP/gi, "TEXT DEFAULT CURRENT_TIMESTAMP")
-      .replace(/BOOLEAN/gi, "INTEGER")
-      .replace(/TRUE/gi, "1")
-      .replace(/FALSE/gi, "0");
-
-    // Check if query is SELECT vs INSERT/UPDATE/DELETE
-    const trimmed = sqliteSql.trim().toUpperCase();
-    if (trimmed.startsWith('SELECT') || trimmed.startsWith('PRAGMA') || trimmed.startsWith('WITH')) {
-      const rows = await sqliteDb.all(sqliteSql, params);
-      return { rows: rows || [], rowCount: (rows || []).length };
-    } else {
-      const result = await sqliteDb.run(sqliteSql, params);
-      // For INSERTs, if lastID is set, fetch inserted row or return ID
-      return { 
-        rows: result.lastID ? [{ id: result.lastID }] : [], 
-        rowCount: result.changes || 0,
-        lastID: result.lastID 
-      };
-    }
-  } else {
-    throw new Error('Database not initialized');
   }
+
+  if (sqliteDb) {
+    const sqliteSql = adaptSqlForSqlite(sql);
+    const sqliteParams = adaptParamsForSqlite(params);
+    const trimmed = sqliteSql.trim().toUpperCase();
+    const hasReturning = /\bRETURNING\b/i.test(
+      transformSqlOutsideQuotes(sqliteSql, (chunk) => chunk)
+    );
+
+    if (
+      trimmed.startsWith('SELECT') ||
+      trimmed.startsWith('PRAGMA') ||
+      trimmed.startsWith('WITH') ||
+      hasReturning
+    ) {
+      const rows = await sqliteDb.all(sqliteSql, sqliteParams);
+      return { rows: rows || [], rowCount: (rows || []).length };
+    }
+
+    const result = await sqliteDb.run(sqliteSql, sqliteParams);
+    return {
+      rows: result.lastID ? [{ id: result.lastID }] : [],
+      rowCount: result.changes || 0,
+      lastID: result.lastID
+    };
+  }
+
+  throw new Error('Database not initialized.');
 }
 
-/**
- * Execute multiple DDL statements (schema creation)
- */
 async function exec(sqlScript) {
   if (!useSQLite && pgPool) {
     await pgPool.query(sqlScript);
-  } else if (sqliteDb) {
-    let convertedScript = sqlScript
-      .replace(/SERIAL PRIMARY KEY/gi, "INTEGER PRIMARY KEY AUTOINCREMENT")
-      .replace(/TIMESTAMP DEFAULT CURRENT_TIMESTAMP/gi, "TEXT DEFAULT CURRENT_TIMESTAMP")
-      .replace(/BOOLEAN DEFAULT TRUE/gi, "INTEGER DEFAULT 1")
-      .replace(/BOOLEAN DEFAULT FALSE/gi, "INTEGER DEFAULT 0")
-      .replace(/BOOLEAN/gi, "INTEGER");
-
-    await sqliteDb.exec(convertedScript);
+    return;
   }
+
+  if (sqliteDb) {
+    const converted = adaptSqlForSqlite(sqlScript);
+    await sqliteDb.exec(converted);
+    return;
+  }
+
+  throw new Error('Database not initialized.');
+}
+
+async function closeDb() {
+  if (pgPool) {
+    await pgPool.end();
+    pgPool = null;
+  }
+  if (sqliteDb) {
+    await sqliteDb.close();
+    sqliteDb = null;
+  }
+  useSQLite = false;
 }
 
 module.exports = {
   initDb,
   query,
   exec,
-  isSQLite: () => useSQLite
+  closeDb,
+  isSQLite: () => useSQLite,
+  adaptSqlForSqlite
 };
