@@ -4,5 +4,5 @@
   "trailingComma": "none",
   "tabWidth": 2,
   "printWidth": 110,
-  "endOfLine": "lf"
+  "endOfLine": "auto"
 }
